@@ -1,4 +1,4 @@
-# 🌌 Pegasus Galaxy MCP Suite v0.6 — Web GUI, Bot Engine, Combat Simulator & CLI Inspector
+# 🌌 Pegasus Galaxy MCP Suite v0.62 — Web GUI, Bot Engine, Combat Simulator & CLI Inspector
 
 A production-ready Python client, interactive web control dashboard, multi-fleet battle simulator, and autonomous bot suite for [Pegasus Galaxy](https://pegasus-galaxy.net/mcp), connected via Model Context Protocol (MCP 2025-03-26 Streamable HTTP).
 
@@ -25,7 +25,7 @@ You can run everything **100% locally** on your personal computer (macOS, Window
 
 ---
 
-## ⚡ What's New in v0.6
+## ⚡ What's New in v0.62
 
 - **Faster telemetry and combat loads**: Dashboard, fleet, PDS, reference, and scan APIs now fan out MCP calls in parallel, gzip HTML/JSON, and cache per tick so the UI does not wait on serial round-trips.
 - **Polling that rests**: Mission Control, Bot Studio, and scan sync pause when the browser tab is hidden or you are on another page.

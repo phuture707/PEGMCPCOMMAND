@@ -2,7 +2,7 @@
 """
 Pegasus Galaxy MCP Suite — Release Packager
 Converts documentation to styled HTML and high-definition PDF,
-then packages pegasus-mcp-suite.zip replacing raw .md files with readable formats.
+then packages pegasus-mcp-suite-v0.62.zip replacing raw .md files with readable formats.
 """
 
 import os
@@ -14,8 +14,9 @@ from pathlib import Path
 from markdown_it import MarkdownIt
 
 BASE_DIR = Path(r"c:\Users\D\Peg-MCP")
+SUITE_VERSION = "0.62"
 DIST_DIR = BASE_DIR / "dist" / "pegasus-mcp-suite"
-ZIP_PATH = BASE_DIR / "pegasus-mcp-suite.zip"
+ZIP_PATH = BASE_DIR / f"pegasus-mcp-suite-v{SUITE_VERSION}.zip"
 
 BROWSER_PATHS = [
     r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
@@ -239,13 +240,13 @@ def build_docs():
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Pegasus Galaxy MCP Suite v0.6 — {doc_name}</title>
+  <title>Pegasus Galaxy MCP Suite v0.62 — {doc_name}</title>
   <style>{CSS}</style>
 </head>
 <body>
   <div class="doc-container">
     <div class="doc-badge-bar">
-      <span>🌌 Pegasus Galaxy MCP Suite v0.6</span>
+      <span>🌌 Pegasus Galaxy MCP Suite v0.62</span>
       <span>•</span>
       <span>{doc_name} Documentation</span>
     </div>
@@ -275,7 +276,7 @@ def build_docs():
 
 
 def build_zip():
-    print("\n--- 2. Packaging pegasus-mcp-suite.zip ---")
+    print(f"\n--- 2. Packaging {ZIP_PATH.name} ---")
     
     # Files to include in zip (NOTE: .md files are replaced by .pdf and .html)
     files_to_include = [

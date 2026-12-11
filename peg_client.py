@@ -15,6 +15,66 @@ import httpx
 
 DEFAULT_MCP_URL = "https://mcp.pegasus-galaxy.net"
 
+# Older menu names that the server has renamed. Memory tools stay local.
+TOOL_ALIASES = {
+    "start_construction": "build_construction",
+    "start_ship_production": "produce_ships",
+    "accept_invite": "accept_invitation",
+    "decline_invite": "decline_invitation",
+    "invite_to_alliance": "invite_player",
+    "kick_from_alliance": "kick_member",
+    "get_battle_reports": "list_battle_reports",
+    "view_battle_report": "get_battle_report",
+    "list_messages": "list_inbox",
+    "list_incoming_fleets": "get_planet_fleet_activity",
+}
+
+
+def normalize_tool_call(tool_name: str, arguments: Optional[Dict[str, Any]] = None) -> Tuple[str, Dict[str, Any]]:
+    """Map retired command names and argument keys onto the live MCP tools."""
+    args = dict(arguments or {})
+    tool_name = TOOL_ALIASES.get(tool_name, tool_name)
+
+    if tool_name == "repair_pds" and "pdsId" in args and "constructionId" not in args:
+        args["constructionId"] = args.pop("pdsId")
+    elif tool_name == "produce_ships" and "shipId" in args and "shipDefinitionId" not in args:
+        args["shipDefinitionId"] = args.pop("shipId")
+    elif tool_name == "send_message":
+        if "recipientPlanetId" in args and "recipientId" not in args:
+            args["recipientId"] = args["recipientPlanetId"]
+        if "recipient" in args and "recipientId" not in args:
+            args["recipientId"] = args["recipient"]
+        if "recipientId" in args and "recipient" not in args:
+            args["recipient"] = args["recipientId"]
+        if "message" in args and "body" not in args:
+            args["body"] = args["message"]
+        if "body" in args and "message" not in args:
+            args["message"] = args["body"]
+    elif tool_name in ("accept_invitation", "decline_invitation"):
+        if "inviteId" in args and "invitationId" not in args:
+            args["invitationId"] = args.pop("inviteId")
+    elif tool_name == "invite_player":
+        if "playerId" in args and "targetPlayerId" not in args:
+            args["targetPlayerId"] = args.pop("playerId")
+        if "targetId" in args and "targetPlayerId" not in args:
+            args["targetPlayerId"] = args.pop("targetId")
+    elif tool_name == "kick_member":
+        if "playerId" in args and "memberId" not in args:
+            args["memberId"] = args.pop("playerId")
+        if "targetPlayerId" in args and "memberId" not in args:
+            args["memberId"] = args.pop("targetPlayerId")
+    elif tool_name == "get_battle_report":
+        if "id" in args and "reportId" not in args:
+            args["reportId"] = args.pop("id")
+        if "battleReportId" in args and "reportId" not in args:
+            args["reportId"] = args.pop("battleReportId")
+    elif tool_name == "cancel_queued_item" and "id" in args and "queueItemId" not in args:
+        args["queueItemId"] = args.pop("id")
+    elif tool_name == "list_queue" and "type" in args and "queueType" not in args:
+        args["queueType"] = args.pop("type")
+
+    return tool_name, args
+
 
 def load_token_from_env(env_path: Optional[Union[str, Path]] = None) -> Optional[str]:
     """
@@ -149,28 +209,7 @@ class PegasusMCPClient:
         Call an MCP tool by name.
         If the tool returns text containing JSON, it is parsed and returned as a dict/list.
         """
-        args = dict(arguments or {})
-        # Parameter and tool name alias normalization for compatibility:
-        if tool_name == "start_construction":
-            tool_name = "build_construction"
-        elif tool_name == "start_ship_production":
-            tool_name = "produce_ships"
-
-        if tool_name == "repair_pds" and "pdsId" in args and "constructionId" not in args:
-            args["constructionId"] = args.pop("pdsId")
-        elif tool_name == "produce_ships" and "shipId" in args and "shipDefinitionId" not in args:
-            args["shipDefinitionId"] = args.pop("shipId")
-        elif tool_name == "send_message":
-            if "recipientPlanetId" in args and "recipientId" not in args:
-                args["recipientId"] = args["recipientPlanetId"]
-            if "recipient" in args and "recipientId" not in args:
-                args["recipientId"] = args["recipient"]
-            if "recipientId" in args and "recipient" not in args:
-                args["recipient"] = args["recipientId"]
-            if "message" in args and "body" not in args:
-                args["body"] = args["message"]
-            if "body" in args and "message" not in args:
-                args["message"] = args["body"]
+        tool_name, args = normalize_tool_call(tool_name, arguments)
 
         # Local memory tool interception — these don't exist on the server
         if tool_name == "get_memory":
@@ -516,6 +555,76 @@ class PegasusMCPClient:
     def get_trade_status(self) -> Dict[str, Any]:
         """Get market exchange rates, daily limits, and trading status."""
         return self.call_tool("get_trade_status")
+
+    def list_queue(self, queue_type: str) -> Dict[str, Any]:
+        """List queued construction or research items. queue_type is construction or research."""
+        return self.call_tool("list_queue", {"queueType": queue_type})
+
+    def cancel_queued_item(self, queue_item_id: str) -> Dict[str, Any]:
+        """Cancel one queued construction or research item."""
+        return self.call_tool("cancel_queued_item", {"queueItemId": queue_item_id})
+
+    def get_planet_constructions(self) -> Dict[str, Any]:
+        """Construction progress on the player planet."""
+        return self.call_tool("get_planet_constructions")
+
+    def list_productions(self) -> Dict[str, Any]:
+        """Active ship production queues."""
+        return self.call_tool("list_productions")
+
+    def get_repair_cost(self, construction_id: str) -> Dict[str, Any]:
+        """Resource cost to repair one damaged planetary defence."""
+        return self.call_tool("get_repair_cost", {"constructionId": construction_id})
+
+    def initiate_asteroids(self, metal: int = 0, crystal: int = 0, eonium: int = 0) -> Dict[str, Any]:
+        """Buy specific asteroid types. Cost scales with asteroids already owned."""
+        return self.call_tool("initiate_asteroids", {
+            "metal": int(metal),
+            "crystal": int(crystal),
+            "eonium": int(eonium),
+        })
+
+    def get_galaxy_fleets(self, galaxy_id: str) -> Dict[str, Any]:
+        """Fleet movement visible in one galaxy."""
+        return self.call_tool("get_galaxy_fleets", {"galaxyId": galaxy_id})
+
+    def get_alliance_info(self, alliance_id: str) -> Dict[str, Any]:
+        """Detailed information for one alliance."""
+        return self.call_tool("get_alliance_info", {"allianceId": alliance_id})
+
+    def get_diplomacy_status(self, alliance_id: str) -> Dict[str, Any]:
+        """NAPs and wars for an alliance."""
+        return self.call_tool("get_diplomacy_status", {"allianceId": alliance_id})
+
+    def list_wars(self, alliance_id: str) -> Dict[str, Any]:
+        """Active wars involving an alliance."""
+        return self.call_tool("list_wars", {"allianceId": alliance_id})
+
+    def list_invitations(self) -> Dict[str, Any]:
+        """Pending alliance invitations for this player."""
+        return self.call_tool("list_invitations")
+
+    def accept_invitation(self, invitation_id: str) -> Dict[str, Any]:
+        """Accept one alliance invitation."""
+        return self.call_tool("accept_invitation", {"invitationId": invitation_id})
+
+    def decline_invitation(self, invitation_id: str) -> Dict[str, Any]:
+        """Decline one alliance invitation."""
+        return self.call_tool("decline_invitation", {"invitationId": invitation_id})
+
+    def invite_player(self, alliance_id: str, target_player_id: str) -> Dict[str, Any]:
+        """Invite a player into an alliance."""
+        return self.call_tool("invite_player", {
+            "allianceId": alliance_id,
+            "targetPlayerId": target_player_id,
+        })
+
+    def kick_member(self, alliance_id: str, member_id: str) -> Dict[str, Any]:
+        """Remove a member. Requires leader or officer."""
+        return self.call_tool("kick_member", {
+            "allianceId": alliance_id,
+            "memberId": member_id,
+        })
 
     def trade_resources(self, sell_resource: str, sell_amount: int, buy_resource: str) -> Dict[str, Any]:
         """Execute an immediate resource exchange on the market."""

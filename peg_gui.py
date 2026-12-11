@@ -1777,7 +1777,7 @@ HTML_CONTENT = r"""<!DOCTYPE html>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Pegasus Galaxy v0.6 • MCP Control Hub</title>
+  <title>Pegasus Galaxy v0.62 • MCP Control Hub</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;800;900&family=Rajdhani:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" onload="this.onload=null;this.rel='stylesheet'">
@@ -2404,6 +2404,15 @@ HTML_CONTENT = r"""<!DOCTYPE html>
     .btn-primary:hover {
       box-shadow: 0 0 20px var(--cyan);
       transform: translateY(-2px);
+    }
+    #btn-bot-start:disabled,
+    #btn-bot-stop:disabled {
+      opacity: 0.38;
+      filter: grayscale(1);
+      cursor: not-allowed;
+      pointer-events: none;
+      box-shadow: none;
+      transform: none;
     }
 
     .result-box {
@@ -3088,7 +3097,7 @@ HTML_CONTENT = r"""<!DOCTYPE html>
         <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
           <div style="font-family: var(--font-display); font-size: 1.15rem; font-weight: 800; letter-spacing: 0.08em; color: var(--text-bright); text-transform: uppercase; display: flex; align-items: center; gap: 0.4rem;">
             <span>⚔️ Interstellar Battle Simulator</span>
-            <span style="font-size: 0.68rem; font-family: var(--font-mono); color: var(--cyan); border: 1px solid rgba(0, 229, 255, 0.45); background: rgba(0, 229, 255, 0.1); border-radius: 4px; padding: 0.1rem 0.35rem; vertical-align: middle;">v0.6</span>
+            <span style="font-size: 0.68rem; font-family: var(--font-mono); color: var(--cyan); border: 1px solid rgba(0, 229, 255, 0.45); background: rgba(0, 229, 255, 0.1); border-radius: 4px; padding: 0.1rem 0.35rem; vertical-align: middle;">v0.62</span>
           </div>
           <!-- MCP Enhanced Mode Indicator (Inline next to Interstellar Battle Simulator text) -->
           <span class="badge" style="background: rgba(16,185,129,0.2); color: #86efac; border: 1.5px solid rgba(16,185,129,0.7); font-family: var(--font-mono); font-size: 0.76rem; font-weight: 800; border-radius: 9999px; padding: 0.25rem 0.7rem; display: inline-flex; align-items: center; gap: 0.4rem; text-transform: uppercase; letter-spacing: 0.04em; box-shadow: 0 0 12px rgba(16,185,129,0.35);" title="MCP Enhanced Mode is active! Live game state, empire fleets, PDS garrison, and scan browser are connected.">
@@ -3139,7 +3148,7 @@ HTML_CONTENT = r"""<!DOCTYPE html>
     <div class="brand">
       <div class="logo-icon">🪐</div>
       <div>
-        <h1>Pegasus Galaxy <span style="font-size: 0.72rem; font-family: var(--font-mono); color: var(--cyan); border: 1px solid rgba(0, 229, 255, 0.45); background: rgba(0, 229, 255, 0.1); border-radius: 4px; padding: 0.15rem 0.45rem; vertical-align: middle; margin-left: 0.4rem; font-weight: 500; letter-spacing: 0.05em;">v0.6</span></h1>
+        <h1>Pegasus Galaxy <span style="font-size: 0.72rem; font-family: var(--font-mono); color: var(--cyan); border: 1px solid rgba(0, 229, 255, 0.45); background: rgba(0, 229, 255, 0.1); border-radius: 4px; padding: 0.15rem 0.45rem; vertical-align: middle; margin-left: 0.4rem; font-weight: 500; letter-spacing: 0.05em;">v0.62</span></h1>
         <div class="subtitle">Autonomous AI Agent & Human Command Hub</div>
       </div>
     </div>
@@ -3207,7 +3216,7 @@ HTML_CONTENT = r"""<!DOCTYPE html>
         <div class="qo-row">
           <span style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-dim);">Quick orders:</span>
           <button class="filter-pill-btn" onclick="quickOpenTool('launch_fleet')">🚀 Launch</button>
-          <button class="filter-pill-btn" onclick="quickOpenTool('list_incoming_fleets')">Incoming</button>
+          <button class="filter-pill-btn" onclick="quickOpenTool('get_planet_fleet_activity')">Incoming</button>
           <button class="filter-pill-btn" onclick="switchTab('battlecalc')">⚔️ Calc</button>
           <button class="filter-pill-btn" onclick="switchTab('missions')">🎯 Quests</button>
         </div>
@@ -3589,7 +3598,7 @@ HTML_CONTENT = r"""<!DOCTYPE html>
         <button id="btn-bot-start" class="btn-primary" style="background: linear-gradient(135deg, #10b981, #059669);" onclick="startBot()">
           <span>▶️</span> Start Bot Process
         </button>
-        <button id="btn-bot-stop" class="btn-primary" style="background: linear-gradient(135deg, #ef4444, #b91c1c);" onclick="stopBot()">
+        <button id="btn-bot-stop" class="btn-primary" style="background: linear-gradient(135deg, #ef4444, #b91c1c);" onclick="stopBot()" disabled>
           <span>⏹️</span> Stop Bot
         </button>
         <button class="btn-primary" onclick="stepBot()">
@@ -4589,7 +4598,7 @@ HTML_CONTENT = r"""<!DOCTYPE html>
 
   <!-- Footer -->
   <footer style="text-align: center; padding: 1.5rem 0 2rem; color: var(--text-dim); font-size: 0.78rem; font-family: var(--font-mono); border-top: 1px solid rgba(255,255,255,0.06); margin-top: 2rem;">
-    <div>🌌 Pegasus Galaxy MCP Suite <strong style="color: var(--cyan);">v0.6</strong> • Cross-Platform (macOS / Linux / Windows)</div>
+    <div>🌌 Pegasus Galaxy MCP Suite <strong style="color: var(--cyan);">v0.62</strong> • Cross-Platform (macOS / Linux / Windows)</div>
     <div style="margin-top: 0.35rem;">GitHub: <a href="https://github.com/phuture707/PEGMCPCOMMAND" target="_blank" style="color: var(--cyan); text-decoration: none;">phuture707/PEGMCPCOMMAND</a> • 67 Live MCP Tools • Streamable HTTP</div>
   </footer>
 </div>
@@ -5311,6 +5320,7 @@ HTML_CONTENT = r"""<!DOCTYPE html>
   }
 
   async function quickOpenTool(name) {
+    name = canonicalTool(name);
     switchTab('commands');
     if (allTools.length === 0) await loadTools();
     selectTool(name);
@@ -5683,7 +5693,7 @@ HTML_CONTENT = r"""<!DOCTYPE html>
       const json = await res.json();
       allTools = json.tools || [];
       filterTools();
-      const last = localStorage.getItem('peg_last_tool');
+      const last = canonicalTool(localStorage.getItem('peg_last_tool') || '');
       if (last && allTools.some(t => t.name === last)) selectTool(last);
     } catch (e) {
       showToast("Error loading tools: " + e.message);
@@ -5697,13 +5707,26 @@ HTML_CONTENT = r"""<!DOCTYPE html>
     filterTools();
   }
 
-  const DEFAULT_PINS = ['perform_scan', 'launch_fleet', 'list_incoming_fleets'];
+  const TOOL_ALIASES = {
+    accept_invite: 'accept_invitation',
+    decline_invite: 'decline_invitation',
+    invite_to_alliance: 'invite_player',
+    kick_from_alliance: 'kick_member',
+    get_battle_reports: 'list_battle_reports',
+    view_battle_report: 'get_battle_report',
+    list_messages: 'list_inbox',
+    list_incoming_fleets: 'get_planet_fleet_activity'
+  };
+  function canonicalTool(name) {
+    return TOOL_ALIASES[name] || name;
+  }
+  const DEFAULT_PINS = ['perform_scan', 'launch_fleet', 'get_planet_fleet_activity'];
   function getPinnedTools() {
     try {
       const raw = localStorage.getItem('peg_pinned_tools');
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) return parsed;
+        if (Array.isArray(parsed)) return [...new Set(parsed.map(canonicalTool))];
       }
     } catch (e) {}
     return DEFAULT_PINS.slice();
@@ -5766,9 +5789,9 @@ HTML_CONTENT = r"""<!DOCTYPE html>
       const matchesSearch = name.includes(q) || desc.includes(q);
       if (!matchesSearch) return false;
 
-      if (currentCategory === 'PLANET') return name.includes('planet') || name.includes('construction') || name.includes('research') || name.includes('trade') || name.includes('population');
-      if (currentCategory === 'MILITARY') return name.includes('fleet') || name.includes('scan') || name.includes('battle') || name.includes('pds');
-      if (currentCategory === 'SOCIAL') return name.includes('alliance') || name.includes('message') || name.includes('leaderboard') || name.includes('war');
+      if (currentCategory === 'PLANET') return name.includes('planet') || name.includes('construction') || name.includes('research') || name.includes('trade') || name.includes('population') || name.includes('queue') || name.includes('asteroid') || name.includes('production') || name.includes('repair');
+      if (currentCategory === 'MILITARY') return name.includes('fleet') || name.includes('scan') || name.includes('battle') || name.includes('pds') || name.includes('galaxy');
+      if (currentCategory === 'SOCIAL') return name.includes('alliance') || name.includes('message') || name.includes('leaderboard') || name.includes('war') || name.includes('invit') || name.includes('diplomacy') || name.includes('inbox');
       if (currentCategory === 'META') return name.includes('game') || name.includes('tick') || name.includes('rules');
       if (currentCategory === 'MEMORY') return name.includes('memory');
       return true;
@@ -5845,6 +5868,8 @@ HTML_CONTENT = r"""<!DOCTYPE html>
           </div>
           <textarea id="param-${k}" class="form-control" rows="3" style="font-family: var(--font-mono); font-size: 0.8rem;" placeholder="${p.description || ''}"></textarea>
         `;
+      } else if (p.enum && p.enum.length) {
+        inputHtml = `<select id="param-${k}" class="form-control">${p.enum.map(v => `<option value="${v}">${v}</option>`).join('')}</select>`;
       } else if (p.type === 'boolean') {
         inputHtml = `
           <select id="param-${k}" class="form-control">
@@ -6625,15 +6650,15 @@ HTML_CONTENT = r"""<!DOCTYPE html>
 
   // Tool category definitions for optgroup grouping
   const TOOL_CATEGORIES = {
-    '🏗️ Colony & Construction': ['build_construction', 'cancel_construction', 'list_construction_options', 'get_active_construction'],
+    '🏗️ Colony & Construction': ['build_construction', 'cancel_construction', 'list_construction_options', 'get_active_construction', 'get_planet_constructions', 'list_queue', 'cancel_queued_item'],
     '🔬 Research & Technology': ['start_research', 'cancel_research', 'list_research_options', 'get_active_research', 'get_tech_tree'],
-    '🚀 Fleet & Ships': ['produce_ships', 'launch_fleet', 'recall_fleet', 'list_active_fleets', 'list_incoming_fleets', 'get_planet_ships', 'list_production_options'],
-    '🛡️ Defense & PDS': ['list_pds', 'repair_pds'],
-    '🔭 Intelligence & Scanning': ['perform_scan', 'perform_wave_scan', 'get_radar_contacts', 'get_planet_intel'],
-    '💰 Economy & Trade': ['get_planet_status', 'assign_population', 'trade_resources', 'search_asteroids', 'change_government', 'transfer_resources'],
+    '🚀 Fleet & Ships': ['produce_ships', 'cancel_production', 'list_productions', 'list_production_options', 'launch_fleet', 'launch_fleet_preview', 'recall_fleet', 'list_active_fleets', 'get_planet_fleet_activity', 'get_fleet_summary', 'get_galaxy_fleets', 'get_planet_ships'],
+    '🛡️ Defense & PDS': ['list_pds', 'repair_pds', 'get_repair_cost'],
+    '🔭 Intelligence & Scanning': ['perform_scan', 'perform_wave_scan', 'get_scan', 'get_scan_history', 'get_scan_intel'],
+    '💰 Economy & Trade': ['get_planet_status', 'assign_population', 'trade_resources', 'get_trade_status', 'search_asteroids', 'initiate_asteroids', 'change_government'],
     '🎁 Missions & Quests': ['list_missions', 'claim_missions'],
-    '💬 Diplomacy & Social': ['send_message', 'list_messages', 'get_message', 'delete_message', 'create_alliance', 'list_alliances', 'join_alliance', 'leave_alliance', 'invite_to_alliance', 'kick_from_alliance', 'declare_war', 'accept_invite', 'decline_invite'],
-    '📊 Leaderboard & Info': ['get_game_state_summary', 'get_tick_info', 'get_player_rank', 'get_leaderboard', 'get_game_rules', 'view_planet', 'get_battle_reports', 'view_battle_report'],
+    '💬 Diplomacy & Social': ['send_message', 'list_inbox', 'get_message', 'create_alliance', 'list_alliances', 'get_alliance_info', 'join_alliance', 'leave_alliance', 'invite_player', 'kick_member', 'list_invitations', 'accept_invitation', 'decline_invitation', 'declare_war', 'get_diplomacy_status', 'list_wars'],
+    '📊 Leaderboard & Info': ['get_game_state_summary', 'get_tick_info', 'get_player_rank', 'get_leaderboard', 'get_game_rules', 'get_events', 'get_universe_map', 'list_battle_reports', 'get_battle_report'],
     '🧠 Memory': ['get_memory', 'set_memory', 'list_memory_keys']
   };
 
@@ -7504,19 +7529,38 @@ HTML_CONTENT = r"""<!DOCTYPE html>
       const btnStop = document.getElementById('btn-bot-stop');
 
       if (data.running) {
-        badge.className = 'badge badge-read';
-        badge.textContent = `● ACTIVE (PID: ${data.pid})`;
-        badge.style.background = 'rgba(16, 185, 129, 0.2)';
-        badge.style.borderColor = 'var(--green)';
-        badge.style.color = 'var(--green)';
-        
         const st = data.state || {};
-        const lastTick = st.last_tick ? ` | Last Tick: ${st.last_tick}` : '';
-        const acts = st.actions_last_tick !== undefined ? ` (${st.actions_last_tick} acts)` : '';
-        desc.textContent = `Engine running autonomously${lastTick}${acts}`;
-        
-        if (btnStart) btnStart.disabled = true;
-        if (btnStop) btnStop.disabled = false;
+        const endpoint = st.endpoint || '';
+        const lastTickNum = st.lastTick != null ? st.lastTick : st.last_tick;
+        const actCount = st.actionsUsed != null ? st.actionsUsed : st.actions_last_tick;
+        const lastTick = lastTickNum != null ? ` | Last tick: ${lastTickNum}` : '';
+        const acts = actCount != null ? ` (${actCount} acts)` : '';
+        if (endpoint === 'down') {
+          badge.className = 'badge badge-quota';
+          badge.textContent = `● RETRYING (PID: ${data.pid})`;
+          badge.style.background = 'rgba(245, 158, 11, 0.2)';
+          badge.style.borderColor = '#f59e0b';
+          badge.style.color = '#fbbf24';
+          const wait = st.retryInSeconds || 30;
+          const why = st.lastError ? ` ${String(st.lastError).slice(0, 180)}` : '';
+          desc.textContent = `Game endpoint unavailable. Bot is still running and retries every ${wait}s.${lastTick}${why}`;
+        } else if (endpoint === 'checking') {
+          badge.className = 'badge badge-quota';
+          badge.textContent = `● CONNECTING (PID: ${data.pid})`;
+          badge.style.background = 'rgba(56, 189, 248, 0.15)';
+          badge.style.borderColor = '#38bdf8';
+          badge.style.color = '#7dd3fc';
+          desc.textContent = 'Process is up. Waiting for the first reply from the game server.';
+        } else {
+          badge.className = 'badge badge-read';
+          badge.textContent = `● ACTIVE (PID: ${data.pid})`;
+          badge.style.background = 'rgba(16, 185, 129, 0.2)';
+          badge.style.borderColor = 'var(--green)';
+          badge.style.color = 'var(--green)';
+          desc.textContent = `Engine running autonomously${lastTick}${acts}`;
+        }
+        if (btnStart) { btnStart.disabled = true; btnStart.title = 'Bot process is already running'; }
+        if (btnStop) { btnStop.disabled = false; btnStop.title = 'Stop the bot process'; }
       } else {
         badge.className = 'badge badge-quota';
         badge.textContent = '○ STOPPED / IDLE';
@@ -7525,8 +7569,8 @@ HTML_CONTENT = r"""<!DOCTYPE html>
         badge.style.color = 'var(--text-dim)';
         desc.textContent = 'Bot process not running. Click Start or Step 1 Tick to execute.';
         
-        if (btnStart) btnStart.disabled = false;
-        if (btnStop) btnStop.disabled = true;
+        if (btnStart) { btnStart.disabled = false; btnStart.title = 'Start the bot process'; }
+        if (btnStop) { btnStop.disabled = true; btnStop.title = 'Bot is already stopped'; }
       }
     } catch(e) {
       console.error("Error fetching bot status:", e);
@@ -12442,7 +12486,7 @@ HTML_CONTENT = r"""<!DOCTYPE html>
       `Defender Total Force: ${def.totalAvailableShips || 0} ships across ${avail.length + 1} defending element(s)`,
       `Inbound Attackers: ${d.totalAttackerShips || 0} ships across ${atks.length} fleet(s)`,
       atks.map((a, i) => ` • Fleet ${i+1}: ${a.name} (${a.totalShips} ships) | Reliability: ${a.reliability?.score || 50}% | Decoy Chance: ${a.decoy?.decoyChance || 0}% [${a.decoy?.badge || 'NORMAL'}]`).join('\n'),
-      `Generated by Pegasus Galaxy MCP Suite v0.6`
+      `Generated by Pegasus Galaxy MCP Suite v0.62`
     ].join('\n');
 
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -13988,7 +14032,7 @@ def run_server(host: str = DEFAULT_HOST, port: int = DEFAULT_PORT, open_browser:
     display_host = "localhost" if host in ("127.0.0.1", "0.0.0.0") else host
     url = f"http://{display_host}:{port}"
     print("=" * 60)
-    print("🌌 PEGASUS GALAXY MCP CONTROL HUB GUI (v0.6)")
+    print("🌌 PEGASUS GALAXY MCP CONTROL HUB GUI (v0.62)")
     print(f"🚀 Server running at: http://{host}:{port}")
     if host == "0.0.0.0":
         print("🌐 Remote VPS Mode: Accessible from any device with network access to this server")

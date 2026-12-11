@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Pegasus Galaxy Autonomous Bot Engine v0.6 (Cross-Platform)
+Pegasus Galaxy Autonomous Bot Engine v0.62 (Cross-Platform)
 Runs 24/7 on macOS, Linux VPS, Docker, or Windows.
 Syncs to the 30-minute game ticks and automates colony development.
 """
@@ -71,9 +71,18 @@ def load_config(path: Path) -> Dict[str, Any]:
 
 
 def save_state(state_data: Dict[str, Any], path: Path = DEFAULT_STATE_PATH):
+    """Merge into the existing state file so a tick update does not drop the process id."""
+    current: Dict[str, Any] = {}
+    if path.exists():
+        try:
+            loaded = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                current = loaded
+        except Exception:
+            current = {}
+    current.update(state_data)
     try:
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(state_data, f, indent=2)
+        path.write_text(json.dumps(current, indent=2), encoding="utf-8")
     except Exception:
         pass
 
@@ -421,6 +430,16 @@ class PegasusBot:
         log_msg("=" * 50)
         return summary_result
 
+    def _mark_endpoint_down(self, error: Any) -> None:
+        save_state({
+            "status": "RUNNING",
+            "pid": os.getpid(),
+            "endpoint": "down",
+            "lastError": str(error)[:300],
+            "lastErrorAt": datetime.datetime.now().isoformat(),
+            "retryInSeconds": 30,
+        })
+
     def run_loop(self):
         """Continuous execution loop synced to the 30-minute game ticks."""
         log_msg("🛰️ Pegasus Autonomous Bot starting 24/7 continuous tick loop...")
@@ -431,7 +450,8 @@ class PegasusBot:
             "status": "RUNNING",
             "pid": os.getpid(),
             "startedAt": datetime.datetime.now().isoformat(),
-            "lastTick": None,
+            "endpoint": "checking",
+            "lastError": None,
         })
 
         while True:
@@ -441,10 +461,22 @@ class PegasusBot:
                 tick_data = tick_info_resp.get("data", {}) if isinstance(tick_info_resp, dict) else {}
                 current_tick = tick_data.get("tick")
                 next_tick_in = tick_data.get("nextTickIn", "unknown")
+                if current_tick is None:
+                    raise RuntimeError("Tick info returned no tick. The game endpoint is not ready.")
+                save_state({
+                    "endpoint": "ok",
+                    "lastError": None,
+                    "endpointCheckedAt": datetime.datetime.now().isoformat(),
+                })
 
                 # If this tick hasn't been processed yet, run it!
                 if current_tick != self.last_tick_processed:
-                    self.run_tick_cycle()
+                    result = self.run_tick_cycle()
+                    if isinstance(result, dict) and result.get("success") is False:
+                        self._mark_endpoint_down(result.get("error") or "Game state request failed")
+                        log_msg("⏳ Game endpoint unavailable during this tick. Bot stays up and retries in 30s.")
+                        time.sleep(30)
+                        continue
                     log_msg(f"💤 Tick {current_tick} complete. Bot standing by for Tick {current_tick + 1 if current_tick else ''} (Next tick in: {next_tick_in}).")
 
                 # Sleep quietly for 20 seconds before checking if a new tick has arrived (NO log spam)
@@ -452,19 +484,20 @@ class PegasusBot:
 
             except KeyboardInterrupt:
                 log_msg("🛑 Bot loop stopped by user (Ctrl+C).")
-                save_state({"status": "STOPPED", "stoppedAt": datetime.datetime.now().isoformat()})
+                save_state({"status": "STOPPED", "endpoint": "stopped", "stoppedAt": datetime.datetime.now().isoformat()})
                 break
             except Exception as e:
                 err_str = str(e)
+                self._mark_endpoint_down(err_str)
                 if "500" in err_str or "502" in err_str or "503" in err_str or "504" in err_str:
-                    log_msg(f"⏳ Upstream Pegasus server momentary maintenance/tick rollover (HTTP 5xx). Auto-resuming in 30s...")
+                    log_msg("⏳ Upstream Pegasus server momentary maintenance/tick rollover (HTTP 5xx). Auto-resuming in 30s...")
                 else:
                     log_msg(f"❌ Loop exception: {e}. Retrying in 30 seconds...")
                 time.sleep(30)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Pegasus Galaxy Autonomous Bot v0.6 (macOS / Linux / Windows)")
+    parser = argparse.ArgumentParser(description="Pegasus Galaxy Autonomous Bot v0.62 (macOS / Linux / Windows)")
     parser.add_argument("--config", type=str, default=str(DEFAULT_CONFIG_PATH), help="Path to bot_config.json")
     parser.add_argument("--strategy", type=str, default=str(DEFAULT_STRATEGY_PATH), help="Path to bot_strategy.py")
     parser.add_argument("--once", action="store_true", help="Execute 1 tick cycle and exit")
