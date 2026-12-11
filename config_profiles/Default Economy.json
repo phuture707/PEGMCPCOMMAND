@@ -1,23 +1,24 @@
 {
-  "profile_name": "Default Economy",
   "enabled": true,
-  "auto_claim_missions": true,
+  "profile_name": "Default Economy",
+  "auto_claim_missions": false,
   "auto_repair_pds": true,
   "auto_construct": true,
   "auto_research": true,
+  "dry_run": false,
+  "max_actions_per_tick": 8,
   "construction_priorities": [
-    "main-metal-mine",
-    "main-crystal-synthesizer",
-    "main-eonium-refinery",
-    "main-shipyard",
-    "main-heavy-factory"
+    "main-research-lab",
+    "main-habitat",
+    "main-mining-center",
+    "main-light-factory"
   ],
   "research_priorities": [
     "main-constructions",
-    "main-hyperspace-travel",
-    "main-intelligence",
-    "main-waves"
-  ],
-  "max_actions_per_tick": 8,
-  "dry_run": false
+    "main-hulls",
+    "main-ship-technology",
+    "main-asteroid-mining",
+    "main-core-mining",
+    "main-deep-core-mining"
+  ]
 }

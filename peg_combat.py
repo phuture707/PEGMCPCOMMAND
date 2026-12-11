@@ -3,7 +3,7 @@
 Pegasus Galaxy Combat Simulator & Battle Calculator Engine
 Simulates space battles with exact game mechanics:
 - Initiative-based firing order (PDS -> Strike Crafts -> Warships)
-- Class targeting prioritization (LIGHT, MEDIUM, HEAVY, RESOURCES, ROIDS)
+- Class targeting by naval subclass (FIGHTER, CORVETTE, FRIGATE, DESTROYER, CRUISER, BATTLESHIP)
 - Planetary Shield Generator damage absorption
 - EMP disabling mechanics
 - Hulls and PDS research multipliers
@@ -16,840 +16,932 @@ import random
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
+from peg_formula import resolve_engagement
+
 # --- Official Ship Combat Definitions (from pegasus://ship/definitions) ---
-SHIP_DEFINITIONS: Dict[str, Dict[str, Any]] = {'main-ashkari-claw-extractor': {'armor': 200,
-                                 'asteroidCapacity': 5,
-                                 'capitalAbility': None,
-                                 'category': 'FRIGATE',
-                                 'cloak': False,
-                                 'cost': {'crystal': 6000,
-                                          'eonium': 4000,
-                                          'metal': 10000},
-                                 'damage': 0,
-                                 'empDamage': 0,
-                                 'empResistance': 10,
-                                 'eta': 7,
-                                 'faction': 'ASHKARI',
-                                 'gun': 0,
-                                 'id': 'main-ashkari-claw-extractor',
-                                 'init': 12,
-                                 'name': 'Claw Extractor',
-                                 'resourceCapacity': 0,
-                                 'shipClass': 'MEDIUM',
-                                 'speed': 9,
-                                 'targetClass1': 'ROIDS',
-                                 'targetClass2': '',
-                                 'targetClass3': ''},
- 'main-ashkari-fang': {'armor': 24,
+SHIP_DEFINITIONS: Dict[str, Dict[str, Any]] = {'main-ashkari-fang': {'armor': 14,
                        'asteroidCapacity': 0,
                        'capitalAbility': None,
                        'category': 'FIGHTER',
                        'cloak': False,
-                       'cost': {'crystal': 500, 'eonium': 500, 'metal': 900},
-                       'damage': 16,
+                       'cost': {'crystal': 70, 'eonium': 70, 'metal': 100},
+                       'damage': 8,
+                       'description': 'Ultra-fast strike fighter built for first blood',
                        'empDamage': 0,
-                       'empResistance': 19,
-                       'eta': 1,
+                       'empResistance': 30,
+                       'eta': 8,
                        'faction': 'ASHKARI',
-                       'gun': 8,
+                       'gun': 1,
                        'id': 'main-ashkari-fang',
-                       'init': 3,
+                       'init': 8,
                        'name': 'Fang',
+                       'nonCombat': False,
                        'resourceCapacity': 0,
                        'shipClass': 'LIGHT',
                        'speed': 10,
-                       'targetClass1': 'MEDIUM',
-                       'targetClass2': 'LIGHT',
-                       'targetClass3': 'HEAVY'},
- 'main-ashkari-juggernaut': {'armor': 175,
+                       'subversionDamage': 0,
+                       'subversionResistance': 30,
+                       'targetClass1': 'FRIGATE',
+                       'targetClass2': 'CORVETTE',
+                       'targetClass3': ''},
+ 'main-ashkari-juggernaut': {'armor': 86,
                              'asteroidCapacity': 0,
                              'capitalAbility': None,
-                             'category': 'CRUISER',
+                             'category': 'BATTLESHIP',
                              'cloak': False,
-                             'cost': {'crystal': 4600, 'eonium': 4600, 'metal': 8200},
-                             'damage': 84,
+                             'cost': {'crystal': 470, 'eonium': 470, 'metal': 525},
+                             'damage': 50,
+                             'description': 'Overwhelming heavy raider built to crack '
+                                            'battle lines',
                              'empDamage': 0,
-                             'empResistance': 22,
-                             'eta': 4,
+                             'empResistance': 94,
+                             'eta': 10,
                              'faction': 'ASHKARI',
-                             'gun': 26,
+                             'gun': 1,
                              'id': 'main-ashkari-juggernaut',
                              'init': 6,
                              'name': 'Juggernaut',
+                             'nonCombat': False,
                              'resourceCapacity': 0,
                              'shipClass': 'HEAVY',
                              'speed': 8,
-                             'targetClass1': 'HEAVY',
-                             'targetClass2': 'MEDIUM',
-                             'targetClass3': 'LIGHT'},
- 'main-ashkari-marauder': {'armor': 66,
+                             'subversionDamage': 0,
+                             'subversionResistance': 94,
+                             'targetClass1': 'CRUISER',
+                             'targetClass2': '',
+                             'targetClass3': ''},
+ 'main-ashkari-marauder': {'armor': 46,
                            'asteroidCapacity': 0,
                            'capitalAbility': None,
                            'category': 'DESTROYER',
                            'cloak': False,
-                           'cost': {'crystal': 2400, 'eonium': 2400, 'metal': 4200},
-                           'damage': 54,
+                           'cost': {'crystal': 265, 'eonium': 265, 'metal': 300},
+                           'damage': 26,
+                           'description': 'Brutal cruiser designed for shock assaults',
                            'empDamage': 0,
-                           'empResistance': 26,
-                           'eta': 3,
+                           'empResistance': 88,
+                           'eta': 9,
                            'faction': 'ASHKARI',
-                           'gun': 17,
+                           'gun': 1,
                            'id': 'main-ashkari-marauder',
-                           'init': 5,
+                           'init': 7,
                            'name': 'Marauder',
+                           'nonCombat': False,
                            'resourceCapacity': 0,
                            'shipClass': 'MEDIUM',
                            'speed': 9,
-                           'targetClass1': 'LIGHT',
-                           'targetClass2': 'MEDIUM',
-                           'targetClass3': 'HEAVY'},
- 'main-ashkari-oblivion': {'armor': 470,
+                           'subversionDamage': 0,
+                           'subversionResistance': 88,
+                           'targetClass1': 'CRUISER',
+                           'targetClass2': '',
+                           'targetClass3': ''},
+ 'main-ashkari-oblivion': {'armor': 90,
                            'asteroidCapacity': 0,
                            'capitalAbility': {'damageReflectPercent': 15,
                                               'type': 'siege_barrier'},
                            'category': 'BATTLESHIP',
-                           'cloak': False,
-                           'cost': {'crystal': 18000, 'eonium': 19000, 'metal': 30000},
-                           'damage': 250,
+                           'cloak': True,
+                           'cost': {'crystal': 580, 'eonium': 580, 'metal': 450},
+                           'damage': 0,
+                           'description': 'Ashkari siege capital ship — immune to EMP '
+                                          'and reflects damage back at attackers',
                            'empDamage': 0,
-                           'empResistance': 100,
-                           'eta': 7,
+                           'empResistance': 96,
+                           'eta': 10,
                            'faction': 'ASHKARI',
-                           'gun': 55,
+                           'gun': 1,
                            'id': 'main-ashkari-oblivion',
-                           'init': 7,
+                           'init': 24,
                            'name': 'Oblivion',
+                           'nonCombat': False,
                            'resourceCapacity': 0,
                            'shipClass': 'SPECIAL',
                            'speed': 7,
-                           'targetClass1': 'HEAVY',
-                           'targetClass2': 'MEDIUM',
-                           'targetClass3': 'LIGHT'},
- 'main-ashkari-plunder-barge': {'armor': 150,
+                           'subversionDamage': 0,
+                           'subversionResistance': 96,
+                           'targetClass1': '',
+                           'targetClass2': '',
+                           'targetClass3': ''},
+ 'main-ashkari-plunder-barge': {'armor': 40,
                                 'asteroidCapacity': 0,
                                 'capitalAbility': None,
-                                'category': 'FRIGATE',
+                                'category': 'DESTROYER',
                                 'cloak': False,
-                                'cost': {'crystal': 4000,
-                                         'eonium': 2500,
-                                         'metal': 8000},
+                                'cost': {'crystal': 350, 'eonium': 350, 'metal': 250},
                                 'damage': 0,
+                                'description': 'Mid-range Ashkari pillaging vessel for '
+                                               'sustained resource raids',
                                 'empDamage': 0,
-                                'empResistance': 10,
-                                'eta': 6,
+                                'empResistance': 80,
+                                'eta': 9,
                                 'faction': 'ASHKARI',
-                                'gun': 0,
+                                'gun': 1,
                                 'id': 'main-ashkari-plunder-barge',
-                                'init': 12,
+                                'init': 35,
                                 'name': 'Plunder Barge',
+                                'nonCombat': True,
                                 'resourceCapacity': 50000,
                                 'shipClass': 'MEDIUM',
                                 'speed': 9,
+                                'subversionDamage': 0,
+                                'subversionResistance': 80,
                                 'targetClass1': 'RESOURCES',
                                 'targetClass2': '',
                                 'targetClass3': ''},
- 'main-ashkari-raid-runner': {'armor': 80,
-                              'asteroidCapacity': 0,
-                              'capitalAbility': None,
-                              'category': 'CORVETTE',
-                              'cloak': False,
-                              'cost': {'crystal': 2500, 'eonium': 1500, 'metal': 5000},
-                              'damage': 0,
-                              'empDamage': 0,
-                              'empResistance': 5,
-                              'eta': 5,
-                              'faction': 'ASHKARI',
-                              'gun': 0,
-                              'id': 'main-ashkari-raid-runner',
-                              'init': 12,
-                              'name': 'Raid Runner',
-                              'resourceCapacity': 25000,
-                              'shipClass': 'LIGHT',
-                              'speed': 10,
-                              'targetClass1': 'RESOURCES',
-                              'targetClass2': '',
-                              'targetClass3': ''},
- 'main-ashkari-ravager': {'armor': 54,
+ 'main-ashkari-ravager': {'armor': 48,
                           'asteroidCapacity': 0,
                           'capitalAbility': None,
-                          'category': 'FRIGATE',
+                          'category': 'DESTROYER',
                           'cloak': False,
-                          'cost': {'crystal': 1800, 'eonium': 1800, 'metal': 3200},
-                          'damage': 44,
+                          'cost': {'crystal': 250, 'eonium': 250, 'metal': 280},
+                          'damage': 25,
+                          'description': 'Fast-attack warship with devastating '
+                                         'broadsides',
                           'empDamage': 0,
-                          'empResistance': 24,
-                          'eta': 2,
+                          'empResistance': 87,
+                          'eta': 9,
                           'faction': 'ASHKARI',
-                          'gun': 15,
+                          'gun': 1,
                           'id': 'main-ashkari-ravager',
-                          'init': 4,
+                          'init': 8,
                           'name': 'Ravager',
+                          'nonCombat': False,
                           'resourceCapacity': 0,
                           'shipClass': 'MEDIUM',
                           'speed': 9,
-                          'targetClass1': 'MEDIUM',
-                          'targetClass2': 'LIGHT',
-                          'targetClass3': 'HEAVY'},
- 'main-ashkari-reaper': {'armor': 80,
+                          'subversionDamage': 0,
+                          'subversionResistance': 87,
+                          'targetClass1': 'BATTLESHIP',
+                          'targetClass2': '',
+                          'targetClass3': ''},
+ 'main-ashkari-reaper': {'armor': 82,
                          'asteroidCapacity': 0,
                          'capitalAbility': None,
-                         'category': 'DESTROYER',
+                         'category': 'BATTLESHIP',
                          'cloak': False,
-                         'cost': {'crystal': 3000, 'eonium': 3000, 'metal': 5200},
-                         'damage': 62,
+                         'cost': {'crystal': 450, 'eonium': 450, 'metal': 500},
+                         'damage': 50,
+                         'description': 'Fearsome destroyer that leaves no survivors',
                          'empDamage': 0,
-                         'empResistance': 28,
-                         'eta': 3,
+                         'empResistance': 94,
+                         'eta': 10,
                          'faction': 'ASHKARI',
-                         'gun': 19,
+                         'gun': 1,
                          'id': 'main-ashkari-reaper',
-                         'init': 5,
+                         'init': 6,
                          'name': 'Reaper',
+                         'nonCombat': False,
                          'resourceCapacity': 0,
-                         'shipClass': 'MEDIUM',
-                         'speed': 9,
-                         'targetClass1': 'MEDIUM',
-                         'targetClass2': 'HEAVY',
-                         'targetClass3': 'LIGHT'},
- 'main-ashkari-talon': {'armor': 31,
-                        'asteroidCapacity': 0,
-                        'capitalAbility': None,
-                        'category': 'FIGHTER',
-                        'cloak': False,
-                        'cost': {'crystal': 700, 'eonium': 700, 'metal': 1250},
-                        'damage': 21,
-                        'empDamage': 0,
-                        'empResistance': 20,
-                        'eta': 1,
-                        'faction': 'ASHKARI',
-                        'gun': 10,
-                        'id': 'main-ashkari-talon',
-                        'init': 3,
-                        'name': 'Talon',
-                        'resourceCapacity': 0,
-                        'shipClass': 'LIGHT',
-                        'speed': 10,
-                        'targetClass1': 'LIGHT',
-                        'targetClass2': 'MEDIUM',
-                        'targetClass3': 'HEAVY'},
- 'main-ashkari-viper': {'armor': 36,
-                        'asteroidCapacity': 0,
-                        'capitalAbility': None,
-                        'category': 'FIGHTER',
-                        'cloak': False,
-                        'cost': {'crystal': 850, 'eonium': 850, 'metal': 1500},
-                        'damage': 24,
-                        'empDamage': 0,
-                        'empResistance': 21,
-                        'eta': 2,
-                        'faction': 'ASHKARI',
-                        'gun': 11,
-                        'id': 'main-ashkari-viper',
-                        'init': 4,
-                        'name': 'Viper',
-                        'resourceCapacity': 0,
-                        'shipClass': 'LIGHT',
-                        'speed': 10,
-                        'targetClass1': 'MEDIUM',
-                        'targetClass2': 'HEAVY',
-                        'targetClass3': 'LIGHT'},
- 'main-synthara-arc': {'armor': 46,
-                       'asteroidCapacity': 0,
-                       'capitalAbility': None,
-                       'category': 'FIGHTER',
-                       'cloak': False,
-                       'cost': {'crystal': 1200, 'eonium': 500, 'metal': 1100},
-                       'damage': 0,
-                       'empDamage': 14,
-                       'empResistance': 14,
-                       'eta': 1,
-                       'faction': 'SYNTHARA',
-                       'gun': 7,
-                       'id': 'main-synthara-arc',
-                       'init': 2,
-                       'name': 'Arc',
-                       'resourceCapacity': 0,
-                       'shipClass': 'LIGHT',
-                       'speed': 10,
-                       'targetClass1': 'LIGHT',
-                       'targetClass2': 'HEAVY',
-                       'targetClass3': 'MEDIUM'},
- 'main-synthara-crystal-borer': {'armor': 280,
+                         'shipClass': 'HEAVY',
+                         'speed': 8,
+                         'subversionDamage': 0,
+                         'subversionResistance': 94,
+                         'targetClass1': 'DESTROYER',
+                         'targetClass2': '',
+                         'targetClass3': ''},
+ 'main-ashkari-roid-extractor': {'armor': 84,
                                  'asteroidCapacity': 10,
                                  'capitalAbility': None,
-                                 'category': 'CRUISER',
+                                 'category': 'BATTLESHIP',
                                  'cloak': False,
-                                 'cost': {'crystal': 9000,
-                                          'eonium': 6000,
-                                          'metal': 15000},
+                                 'cost': {'crystal': 500, 'eonium': 500, 'metal': 500},
                                  'damage': 0,
+                                 'description': 'Heavy Ashkari mining platform for '
+                                                'deep-core asteroid extraction',
                                  'empDamage': 0,
-                                 'empResistance': 15,
-                                 'eta': 8,
-                                 'faction': 'SYNTHARA',
-                                 'gun': 0,
-                                 'id': 'main-synthara-crystal-borer',
-                                 'init': 12,
-                                 'name': 'Crystal Borer',
+                                 'empResistance': 92,
+                                 'eta': 10,
+                                 'faction': 'ASHKARI',
+                                 'gun': 1,
+                                 'id': 'main-ashkari-roid-extractor',
+                                 'init': 30,
+                                 'name': 'Roid Extractor',
+                                 'nonCombat': True,
                                  'resourceCapacity': 0,
                                  'shipClass': 'HEAVY',
                                  'speed': 8,
+                                 'subversionDamage': 0,
+                                 'subversionResistance': 92,
                                  'targetClass1': 'ROIDS',
                                  'targetClass2': '',
                                  'targetClass3': ''},
- 'main-synthara-lattice': {'armor': 70,
+ 'main-ashkari-roid-runner': {'armor': 44,
+                              'asteroidCapacity': 5,
+                              'capitalAbility': None,
+                              'category': 'DESTROYER',
+                              'cloak': False,
+                              'cost': {'crystal': 300, 'eonium': 300, 'metal': 300},
+                              'damage': 0,
+                              'description': 'Aggressive Ashkari mining vessel that '
+                                             'rips asteroids from orbit',
+                              'empDamage': 0,
+                              'empResistance': 85,
+                              'eta': 9,
+                              'faction': 'ASHKARI',
+                              'gun': 1,
+                              'id': 'main-ashkari-roid-runner',
+                              'init': 30,
+                              'name': 'Roid Runner',
+                              'nonCombat': True,
+                              'resourceCapacity': 0,
+                              'shipClass': 'MEDIUM',
+                              'speed': 9,
+                              'subversionDamage': 0,
+                              'subversionResistance': 85,
+                              'targetClass1': 'ROIDS',
+                              'targetClass2': '',
+                              'targetClass3': ''},
+ 'main-ashkari-talon': {'armor': 28,
+                        'asteroidCapacity': 0,
+                        'capitalAbility': None,
+                        'category': 'CORVETTE',
+                        'cloak': False,
+                        'cost': {'crystal': 145, 'eonium': 145, 'metal': 180},
+                        'damage': 15,
+                        'description': 'Aggressive interceptor with overcharged '
+                                       'weapons',
+                        'empDamage': 0,
+                        'empResistance': 55,
+                        'eta': 8,
+                        'faction': 'ASHKARI',
+                        'gun': 1,
+                        'id': 'main-ashkari-talon',
+                        'init': 7,
+                        'name': 'Talon',
+                        'nonCombat': False,
+                        'resourceCapacity': 0,
+                        'shipClass': 'LIGHT',
+                        'speed': 10,
+                        'subversionDamage': 0,
+                        'subversionResistance': 55,
+                        'targetClass1': 'FIGHTER',
+                        'targetClass2': 'DESTROYER',
+                        'targetClass3': ''},
+ 'main-ashkari-viper': {'armor': 40,
+                        'asteroidCapacity': 0,
+                        'capitalAbility': None,
+                        'category': 'DESTROYER',
+                        'cloak': False,
+                        'cost': {'crystal': 225, 'eonium': 225, 'metal': 260},
+                        'damage': 22,
+                        'description': 'Deadly raider with armor-piercing ordnance',
+                        'empDamage': 0,
+                        'empResistance': 86,
+                        'eta': 9,
+                        'faction': 'ASHKARI',
+                        'gun': 1,
+                        'id': 'main-ashkari-viper',
+                        'init': 6,
+                        'name': 'Viper',
+                        'nonCombat': False,
+                        'resourceCapacity': 0,
+                        'shipClass': 'MEDIUM',
+                        'speed': 9,
+                        'subversionDamage': 0,
+                        'subversionResistance': 86,
+                        'targetClass1': 'CORVETTE',
+                        'targetClass2': '',
+                        'targetClass3': ''},
+ 'main-synthara-arc': {'armor': 20,
+                       'asteroidCapacity': 0,
+                       'capitalAbility': None,
+                       'category': 'CORVETTE',
+                       'cloak': False,
+                       'cost': {'crystal': 180, 'eonium': 150, 'metal': 150},
+                       'damage': 0,
+                       'description': 'EMP-hardened light fighter with regenerative '
+                                      'plating',
+                       'empDamage': 6,
+                       'empResistance': 55,
+                       'eta': 8,
+                       'faction': 'SYNTHARA',
+                       'gun': 1,
+                       'id': 'main-synthara-arc',
+                       'init': 2,
+                       'name': 'Arc',
+                       'nonCombat': False,
+                       'resourceCapacity': 0,
+                       'shipClass': 'LIGHT',
+                       'speed': 10,
+                       'subversionDamage': 0,
+                       'subversionResistance': 55,
+                       'targetClass1': 'FIGHTER',
+                       'targetClass2': 'CORVETTE',
+                       'targetClass3': ''},
+ 'main-synthara-crystal-borer': {'armor': 280,
+                                 'asteroidCapacity': 0,
+                                 'capitalAbility': {'fleetEmpChanceMultiplier': 0.3,
+                                                    'type': 'disruption_field'},
+                                 'category': 'CRUISER',
+                                 'cloak': True,
+                                 'cost': {'crystal': 450, 'eonium': 450, 'metal': 450},
+                                 'damage': 0,
+                                 'description': 'Synthara research capital ship — '
+                                                'emits a disruption field that '
+                                                'attempts to EMP all enemy groups',
+                                 'empDamage': 15,
+                                 'empResistance': 15,
+                                 'eta': 10,
+                                 'faction': 'SYNTHARA',
+                                 'gun': 1,
+                                 'id': 'main-synthara-crystal-borer',
+                                 'init': 5,
+                                 'name': 'Crystal Borer',
+                                 'nonCombat': False,
+                                 'resourceCapacity': 0,
+                                 'shipClass': 'SPECIAL',
+                                 'speed': 7,
+                                 'subversionDamage': 0,
+                                 'subversionResistance': 15,
+                                 'targetClass1': '',
+                                 'targetClass2': '',
+                                 'targetClass3': ''},
+ 'main-synthara-lattice': {'armor': 22,
                            'asteroidCapacity': 0,
                            'capitalAbility': None,
-                           'category': 'FRIGATE',
+                           'category': 'CORVETTE',
                            'cloak': False,
-                           'cost': {'crystal': 1900, 'eonium': 750, 'metal': 1750},
+                           'cost': {'crystal': 180, 'eonium': 160, 'metal': 160},
                            'damage': 0,
-                           'empDamage': 12,
-                           'empResistance': 30,
-                           'eta': 2,
+                           'description': 'Light EMP skirmisher — networked disruptors '
+                                          'that lock down enemy groups',
+                           'empDamage': 6,
+                           'empResistance': 57,
+                           'eta': 8,
                            'faction': 'SYNTHARA',
-                           'gun': 10,
+                           'gun': 1,
                            'id': 'main-synthara-lattice',
                            'init': 2,
                            'name': 'Lattice',
+                           'nonCombat': False,
                            'resourceCapacity': 0,
-                           'shipClass': 'MEDIUM',
-                           'speed': 9,
-                           'targetClass1': 'MEDIUM',
-                           'targetClass2': 'HEAVY',
-                           'targetClass3': 'LIGHT'},
- 'main-synthara-monolith': {'armor': 250,
-                            'asteroidCapacity': 0,
-                            'capitalAbility': None,
-                            'category': 'CRUISER',
-                            'cloak': False,
-                            'cost': {'crystal': 8000, 'eonium': 3500, 'metal': 7500},
-                            'damage': 0,
-                            'empDamage': 21,
-                            'empResistance': 40,
-                            'eta': 4,
-                            'faction': 'SYNTHARA',
-                            'gun': 20,
-                            'id': 'main-synthara-monolith',
-                            'init': 8,
-                            'name': 'Monolith',
-                            'resourceCapacity': 0,
-                            'shipClass': 'HEAVY',
-                            'speed': 8,
-                            'targetClass1': 'HEAVY',
-                            'targetClass2': 'MEDIUM',
-                            'targetClass3': 'LIGHT'},
- 'main-synthara-nexus': {'armor': 54,
-                         'asteroidCapacity': 0,
-                         'capitalAbility': None,
-                         'category': 'FIGHTER',
-                         'cloak': False,
-                         'cost': {'crystal': 1450, 'eonium': 600, 'metal': 1300},
-                         'damage': 0,
-                         'empDamage': 16,
-                         'empResistance': 16,
-                         'eta': 2,
-                         'faction': 'SYNTHARA',
-                         'gun': 8,
-                         'id': 'main-synthara-nexus',
-                         'init': 3,
-                         'name': 'Nexus',
-                         'resourceCapacity': 0,
-                         'shipClass': 'LIGHT',
-                         'speed': 10,
-                         'targetClass1': 'HEAVY',
-                         'targetClass2': 'MEDIUM',
-                         'targetClass3': 'LIGHT'},
- 'main-synthara-nexus-freighter': {'armor': 220,
-                                   'asteroidCapacity': 0,
-                                   'capitalAbility': None,
-                                   'category': 'CRUISER',
-                                   'cloak': False,
-                                   'cost': {'crystal': 6000,
-                                            'eonium': 4000,
-                                            'metal': 12000},
-                                   'damage': 0,
-                                   'empDamage': 0,
-                                   'empResistance': 15,
-                                   'eta': 7,
-                                   'faction': 'SYNTHARA',
-                                   'gun': 0,
-                                   'id': 'main-synthara-nexus-freighter',
-                                   'init': 12,
-                                   'name': 'Nexus Freighter',
-                                   'resourceCapacity': 100000,
-                                   'shipClass': 'HEAVY',
-                                   'speed': 8,
-                                   'targetClass1': 'RESOURCES',
-                                   'targetClass2': '',
-                                   'targetClass3': ''},
- 'main-synthara-obelisk': {'armor': 330,
+                           'shipClass': 'LIGHT',
+                           'speed': 10,
+                           'subversionDamage': 0,
+                           'subversionResistance': 57,
+                           'targetClass1': 'FRIGATE',
+                           'targetClass2': '',
+                           'targetClass3': ''},
+ 'main-synthara-mobster': {'armor': 50,
                            'asteroidCapacity': 0,
                            'capitalAbility': None,
-                           'category': 'BATTLESHIP',
+                           'category': 'CRUISER',
                            'cloak': False,
-                           'cost': {'crystal': 11000, 'eonium': 5500, 'metal': 10500},
+                           'cost': {'crystal': 390, 'eonium': 440, 'metal': 440},
                            'damage': 0,
-                           'empDamage': 25,
-                           'empResistance': 50,
-                           'eta': 5,
+                           'description': 'Reality-bending Synthara heavy resource '
+                                          'transport for massive raids',
+                           'empDamage': 0,
+                           'empResistance': 88,
+                           'eta': 10,
                            'faction': 'SYNTHARA',
-                           'gun': 24,
-                           'id': 'main-synthara-obelisk',
-                           'init': 9,
-                           'name': 'Obelisk',
-                           'resourceCapacity': 0,
+                           'gun': 1,
+                           'id': 'main-synthara-mobster',
+                           'init': 35,
+                           'name': 'Mobster',
+                           'nonCombat': True,
+                           'resourceCapacity': 100000,
                            'shipClass': 'HEAVY',
                            'speed': 8,
-                           'targetClass1': 'MEDIUM',
-                           'targetClass2': 'HEAVY',
-                           'targetClass3': 'LIGHT'},
- 'main-synthara-oracle': {'armor': 640,
-                          'asteroidCapacity': 0,
-                          'capitalAbility': {'fleetEmpChanceMultiplier': 0.3,
-                                             'type': 'disruption_field'},
-                          'category': 'BATTLESHIP',
-                          'cloak': True,
-                          'cost': {'crystal': 29000, 'eonium': 12000, 'metal': 24000},
-                          'damage': 0,
-                          'empDamage': 60,
-                          'empResistance': 80,
-                          'eta': 7,
-                          'faction': 'SYNTHARA',
-                          'gun': 30,
-                          'id': 'main-synthara-oracle',
-                          'init': 8,
-                          'name': 'Oracle',
-                          'resourceCapacity': 0,
-                          'shipClass': 'SPECIAL',
-                          'speed': 7,
-                          'targetClass1': 'HEAVY',
-                          'targetClass2': 'MEDIUM',
-                          'targetClass3': 'LIGHT'},
- 'main-synthara-pulse': {'armor': 40,
-                         'asteroidCapacity': 0,
-                         'capitalAbility': None,
-                         'category': 'FIGHTER',
-                         'cloak': False,
-                         'cost': {'crystal': 1000, 'eonium': 400, 'metal': 900},
-                         'damage': 0,
-                         'empDamage': 12,
-                         'empResistance': 12,
-                         'eta': 1,
-                         'faction': 'SYNTHARA',
-                         'gun': 6,
-                         'id': 'main-synthara-pulse',
-                         'init': 2,
-                         'name': 'Pulse',
-                         'resourceCapacity': 0,
-                         'shipClass': 'LIGHT',
-                         'speed': 10,
-                         'targetClass1': 'HEAVY',
-                         'targetClass2': 'LIGHT',
-                         'targetClass3': 'MEDIUM'},
- 'main-synthara-pulse-courier': {'armor': 80,
-                                 'asteroidCapacity': 0,
-                                 'capitalAbility': None,
-                                 'category': 'CORVETTE',
-                                 'cloak': False,
-                                 'cost': {'crystal': 2500,
-                                          'eonium': 1500,
-                                          'metal': 5000},
-                                 'damage': 0,
-                                 'empDamage': 0,
-                                 'empResistance': 5,
-                                 'eta': 5,
-                                 'faction': 'SYNTHARA',
-                                 'gun': 0,
-                                 'id': 'main-synthara-pulse-courier',
-                                 'init': 12,
-                                 'name': 'Pulse Courier',
-                                 'resourceCapacity': 25000,
-                                 'shipClass': 'LIGHT',
-                                 'speed': 10,
-                                 'targetClass1': 'RESOURCES',
-                                 'targetClass2': '',
-                                 'targetClass3': ''},
- 'main-synthara-singularity': {'armor': 420,
-                               'asteroidCapacity': 0,
-                               'capitalAbility': None,
-                               'category': 'BATTLESHIP',
-                               'cloak': False,
-                               'cost': {'crystal': 14000,
-                                        'eonium': 7500,
-                                        'metal': 13000},
-                               'damage': 0,
-                               'empDamage': 29,
-                               'empResistance': 60,
-                               'eta': 5,
-                               'faction': 'SYNTHARA',
-                               'gun': 28,
-                               'id': 'main-synthara-singularity',
-                               'init': 9,
-                               'name': 'Singularity',
-                               'resourceCapacity': 0,
-                               'shipClass': 'HEAVY',
-                               'speed': 8,
-                               'targetClass1': 'HEAVY',
-                               'targetClass2': 'MEDIUM',
-                               'targetClass3': 'LIGHT'},
- 'main-synthara-singularity-hauler': {'armor': 400,
-                                      'asteroidCapacity': 0,
-                                      'capitalAbility': None,
-                                      'category': 'CRUISER',
-                                      'cloak': False,
-                                      'cost': {'crystal': 12000,
-                                               'eonium': 8000,
-                                               'metal': 20000},
-                                      'damage': 0,
-                                      'empDamage': 0,
-                                      'empResistance': 20,
-                                      'eta': 8,
-                                      'faction': 'SYNTHARA',
-                                      'gun': 0,
-                                      'id': 'main-synthara-singularity-hauler',
-                                      'init': 12,
-                                      'name': 'Singularity Hauler',
-                                      'resourceCapacity': 200000,
-                                      'shipClass': 'HEAVY',
-                                      'speed': 8,
-                                      'targetClass1': 'RESOURCES',
-                                      'targetClass2': '',
-                                      'targetClass3': ''},
- 'main-synthara-void-harvester': {'armor': 380,
-                                  'asteroidCapacity': 18,
-                                  'capitalAbility': None,
-                                  'category': 'CRUISER',
-                                  'cloak': False,
-                                  'cost': {'crystal': 13000,
-                                           'eonium': 9000,
-                                           'metal': 22000},
-                                  'damage': 0,
-                                  'empDamage': 0,
-                                  'empResistance': 20,
-                                  'eta': 9,
-                                  'faction': 'SYNTHARA',
-                                  'gun': 0,
-                                  'id': 'main-synthara-void-harvester',
-                                  'init': 12,
-                                  'name': 'Void Harvester',
-                                  'resourceCapacity': 0,
-                                  'shipClass': 'HEAVY',
-                                  'speed': 8,
-                                  'targetClass1': 'ROIDS',
-                                  'targetClass2': '',
-                                  'targetClass3': ''},
- 'main-vanguard-centurion': {'armor': 89,
-                             'asteroidCapacity': 0,
-                             'capitalAbility': None,
-                             'category': 'FRIGATE',
-                             'cloak': False,
-                             'cost': {'crystal': 1400, 'eonium': 900, 'metal': 2200},
-                             'damage': 44,
-                             'empDamage': 0,
-                             'empResistance': 10,
-                             'eta': 2,
-                             'faction': 'VANGUARD',
-                             'gun': 15,
-                             'id': 'main-vanguard-centurion',
-                             'init': 4,
-                             'name': 'Centurion',
-                             'resourceCapacity': 0,
-                             'shipClass': 'MEDIUM',
-                             'speed': 9,
-                             'targetClass1': 'MEDIUM',
-                             'targetClass2': 'HEAVY',
-                             'targetClass3': 'LIGHT'},
- 'main-vanguard-colossus': {'armor': 340,
-                            'asteroidCapacity': 0,
-                            'capitalAbility': None,
-                            'category': 'BATTLESHIP',
-                            'cloak': False,
-                            'cost': {'crystal': 7600, 'eonium': 5400, 'metal': 11200},
-                            'damage': 156,
-                            'empDamage': 0,
-                            'empResistance': 30,
-                            'eta': 5,
-                            'faction': 'VANGUARD',
-                            'gun': 30,
-                            'id': 'main-vanguard-colossus',
-                            'init': 6,
-                            'name': 'Colossus',
-                            'resourceCapacity': 0,
-                            'shipClass': 'HEAVY',
-                            'speed': 8,
-                            'targetClass1': 'HEAVY',
-                            'targetClass2': 'MEDIUM',
-                            'targetClass3': 'LIGHT'},
- 'main-vanguard-core-driller': {'armor': 280,
-                                'asteroidCapacity': 10,
-                                'capitalAbility': None,
-                                'category': 'CRUISER',
-                                'cloak': False,
-                                'cost': {'crystal': 9000,
-                                         'eonium': 6000,
-                                         'metal': 15000},
-                                'damage': 0,
-                                'empDamage': 0,
-                                'empResistance': 15,
-                                'eta': 8,
-                                'faction': 'VANGUARD',
-                                'gun': 0,
-                                'id': 'main-vanguard-core-driller',
-                                'init': 12,
-                                'name': 'Core Driller',
-                                'resourceCapacity': 0,
-                                'shipClass': 'HEAVY',
-                                'speed': 8,
-                                'targetClass1': 'ROIDS',
-                                'targetClass2': '',
-                                'targetClass3': ''},
- 'main-vanguard-fortress-transport': {'armor': 400,
-                                      'asteroidCapacity': 0,
-                                      'capitalAbility': None,
-                                      'category': 'CRUISER',
-                                      'cloak': False,
-                                      'cost': {'crystal': 12000,
-                                               'eonium': 8000,
-                                               'metal': 20000},
-                                      'damage': 0,
-                                      'empDamage': 0,
-                                      'empResistance': 20,
-                                      'eta': 8,
-                                      'faction': 'VANGUARD',
-                                      'gun': 0,
-                                      'id': 'main-vanguard-fortress-transport',
-                                      'init': 12,
-                                      'name': 'Fortress Transport',
-                                      'resourceCapacity': 200000,
-                                      'shipClass': 'HEAVY',
-                                      'speed': 8,
-                                      'targetClass1': 'RESOURCES',
-                                      'targetClass2': '',
-                                      'targetClass3': ''},
- 'main-vanguard-guardian': {'armor': 113,
+                           'subversionDamage': 0,
+                           'subversionResistance': 88,
+                           'targetClass1': 'RESOURCES',
+                           'targetClass2': '',
+                           'targetClass3': ''},
+ 'main-synthara-monolith': {'armor': 35,
                             'asteroidCapacity': 0,
                             'capitalAbility': None,
                             'category': 'FRIGATE',
                             'cloak': False,
-                            'cost': {'crystal': 1900, 'eonium': 1200, 'metal': 3000},
-                            'damage': 58,
-                            'empDamage': 0,
-                            'empResistance': 14,
-                            'eta': 3,
-                            'faction': 'VANGUARD',
-                            'gun': 17,
-                            'id': 'main-vanguard-guardian',
-                            'init': 4,
-                            'name': 'Guardian',
+                            'cost': {'crystal': 260, 'eonium': 225, 'metal': 225},
+                            'damage': 0,
+                            'description': 'Crystalline medium EMP frigate with '
+                                           'near-impervious shielding',
+                            'empDamage': 10,
+                            'empResistance': 80,
+                            'eta': 9,
+                            'faction': 'SYNTHARA',
+                            'gun': 1,
+                            'id': 'main-synthara-monolith',
+                            'init': 1,
+                            'name': 'Monolith',
+                            'nonCombat': False,
                             'resourceCapacity': 0,
                             'shipClass': 'MEDIUM',
                             'speed': 9,
-                            'targetClass1': 'HEAVY',
-                            'targetClass2': 'MEDIUM',
-                            'targetClass3': 'LIGHT'},
- 'main-vanguard-imperator': {'armor': 720,
+                            'subversionDamage': 0,
+                            'subversionResistance': 80,
+                            'targetClass1': 'CRUISER',
+                            'targetClass2': 'BATTLESHIP',
+                            'targetClass3': ''},
+ 'main-synthara-nexus': {'armor': 22,
+                         'asteroidCapacity': 0,
+                         'capitalAbility': None,
+                         'category': 'CORVETTE',
+                         'cloak': False,
+                         'cost': {'crystal': 180, 'eonium': 155, 'metal': 155},
+                         'damage': 0,
+                         'description': 'Networked light drone with coordinated EMP '
+                                        'targeting and heavy plating',
+                         'empDamage': 7,
+                         'empResistance': 57,
+                         'eta': 8,
+                         'faction': 'SYNTHARA',
+                         'gun': 1,
+                         'id': 'main-synthara-nexus',
+                         'init': 2,
+                         'name': 'Nexus',
+                         'nonCombat': False,
+                         'resourceCapacity': 0,
+                         'shipClass': 'LIGHT',
+                         'speed': 10,
+                         'subversionDamage': 0,
+                         'subversionResistance': 57,
+                         'targetClass1': 'DESTROYER',
+                         'targetClass2': '',
+                         'targetClass3': ''},
+ 'main-synthara-obelisk': {'armor': 57,
+                           'asteroidCapacity': 0,
+                           'capitalAbility': None,
+                           'category': 'CRUISER',
+                           'cloak': False,
+                           'cost': {'crystal': 440, 'eonium': 400, 'metal': 400},
+                           'damage': 0,
+                           'description': 'Ancient-tech heavy EMP dreadnought with '
+                                          'adaptive shielding',
+                           'empDamage': 20,
+                           'empResistance': 92,
+                           'eta': 10,
+                           'faction': 'SYNTHARA',
+                           'gun': 1,
+                           'id': 'main-synthara-obelisk',
+                           'init': 2,
+                           'name': 'Obelisk',
+                           'nonCombat': False,
+                           'resourceCapacity': 0,
+                           'shipClass': 'HEAVY',
+                           'speed': 8,
+                           'subversionDamage': 0,
+                           'subversionResistance': 92,
+                           'targetClass1': 'BATTLESHIP',
+                           'targetClass2': 'CRUISER',
+                           'targetClass3': ''},
+ 'main-synthara-pulse': {'armor': 12,
+                         'asteroidCapacity': 0,
+                         'capitalAbility': None,
+                         'category': 'FIGHTER',
+                         'cloak': False,
+                         'cost': {'crystal': 125, 'eonium': 95, 'metal': 95},
+                         'damage': 0,
+                         'description': 'Energy-shielded light skirmisher with an EMP '
+                                        'disruption field',
+                         'empDamage': 4,
+                         'empResistance': 39,
+                         'eta': 8,
+                         'faction': 'SYNTHARA',
+                         'gun': 1,
+                         'id': 'main-synthara-pulse',
+                         'init': 1,
+                         'name': 'Pulse',
+                         'nonCombat': False,
+                         'resourceCapacity': 0,
+                         'shipClass': 'LIGHT',
+                         'speed': 10,
+                         'subversionDamage': 0,
+                         'subversionResistance': 39,
+                         'targetClass1': 'CORVETTE',
+                         'targetClass2': 'FRIGATE',
+                         'targetClass3': ''},
+ 'main-synthara-roid-courier': {'armor': 52,
+                                'asteroidCapacity': 10,
+                                'capitalAbility': None,
+                                'category': 'CRUISER',
+                                'cloak': False,
+                                'cost': {'crystal': 420, 'eonium': 420, 'metal': 420},
+                                'damage': 0,
+                                'description': 'Crystalline Synthara heavy mining '
+                                               'transport with near-impervious '
+                                               'shielding',
+                                'empDamage': 0,
+                                'empResistance': 90,
+                                'eta': 10,
+                                'faction': 'SYNTHARA',
+                                'gun': 1,
+                                'id': 'main-synthara-roid-courier',
+                                'init': 30,
+                                'name': 'Roid Courier',
+                                'nonCombat': True,
+                                'resourceCapacity': 0,
+                                'shipClass': 'HEAVY',
+                                'speed': 8,
+                                'subversionDamage': 0,
+                                'subversionResistance': 90,
+                                'targetClass1': 'ROIDS',
+                                'targetClass2': '',
+                                'targetClass3': ''},
+ 'main-synthara-roid-transporter': {'armor': 20,
+                                    'asteroidCapacity': 5,
+                                    'capitalAbility': None,
+                                    'category': 'CORVETTE',
+                                    'cloak': False,
+                                    'cost': {'crystal': 150,
+                                             'eonium': 150,
+                                             'metal': 150},
+                                    'damage': 0,
+                                    'description': 'Energy-shielded Synthara light '
+                                                   'mining transport for precision '
+                                                   'extraction',
+                                    'empDamage': 0,
+                                    'empResistance': 53,
+                                    'eta': 8,
+                                    'faction': 'SYNTHARA',
+                                    'gun': 1,
+                                    'id': 'main-synthara-roid-transporter',
+                                    'init': 30,
+                                    'name': 'Roid Transporter',
+                                    'nonCombat': True,
+                                    'resourceCapacity': 0,
+                                    'shipClass': 'LIGHT',
+                                    'speed': 10,
+                                    'subversionDamage': 0,
+                                    'subversionResistance': 53,
+                                    'targetClass1': 'ROIDS',
+                                    'targetClass2': '',
+                                    'targetClass3': ''},
+ 'main-synthara-singularity': {'armor': 57,
+                               'asteroidCapacity': 0,
+                               'capitalAbility': None,
+                               'category': 'CRUISER',
+                               'cloak': False,
+                               'cost': {'crystal': 450, 'eonium': 410, 'metal': 410},
+                               'damage': 0,
+                               'description': 'Reality-bending heavy EMP carrier that '
+                                              'warps disruption fields around it',
+                               'empDamage': 19,
+                               'empResistance': 92,
+                               'eta': 10,
+                               'faction': 'SYNTHARA',
+                               'gun': 1,
+                               'id': 'main-synthara-singularity',
+                               'init': 1,
+                               'name': 'Singularity',
+                               'nonCombat': False,
+                               'resourceCapacity': 0,
+                               'shipClass': 'HEAVY',
+                               'speed': 8,
+                               'subversionDamage': 0,
+                               'subversionResistance': 92,
+                               'targetClass1': 'DESTROYER',
+                               'targetClass2': '',
+                               'targetClass3': ''},
+ 'main-vanguard-centurion': {'armor': 20,
                              'asteroidCapacity': 0,
-                             'capitalAbility': {'maxAbsorptionPercent': 25,
-                                                'shieldAbsorptionPercent': 8,
-                                                'type': 'shield_aura'},
-                             'category': 'BATTLESHIP',
+                             'capitalAbility': None,
+                             'category': 'FIGHTER',
                              'cloak': False,
-                             'cost': {'crystal': 22000,
-                                      'eonium': 17000,
-                                      'metal': 34000},
-                             'damage': 170,
+                             'cost': {'crystal': 92, 'eonium': 105, 'metal': 92},
+                             'damage': 12,
+                             'description': 'Balanced light cruiser with reliable '
+                                            'kinetic guns',
                              'empDamage': 0,
-                             'empResistance': 45,
-                             'eta': 7,
+                             'empResistance': 35,
+                             'eta': 8,
                              'faction': 'VANGUARD',
-                             'gun': 42,
-                             'id': 'main-vanguard-imperator',
-                             'init': 11,
-                             'name': 'Imperator',
+                             'gun': 1,
+                             'id': 'main-vanguard-centurion',
+                             'init': 10,
+                             'name': 'Centurion',
+                             'nonCombat': False,
                              'resourceCapacity': 0,
-                             'shipClass': 'SPECIAL',
-                             'speed': 7,
-                             'targetClass1': 'HEAVY',
-                             'targetClass2': 'MEDIUM',
-                             'targetClass3': 'LIGHT'},
- 'main-vanguard-ironclad-freighter': {'armor': 220,
-                                      'asteroidCapacity': 0,
-                                      'capitalAbility': None,
-                                      'category': 'CRUISER',
-                                      'cloak': False,
-                                      'cost': {'crystal': 6000,
-                                               'eonium': 4000,
-                                               'metal': 12000},
-                                      'damage': 0,
-                                      'empDamage': 0,
-                                      'empResistance': 15,
-                                      'eta': 7,
-                                      'faction': 'VANGUARD',
-                                      'gun': 0,
-                                      'id': 'main-vanguard-ironclad-freighter',
-                                      'init': 12,
-                                      'name': 'Ironclad Freighter',
-                                      'resourceCapacity': 100000,
-                                      'shipClass': 'HEAVY',
-                                      'speed': 8,
-                                      'targetClass1': 'RESOURCES',
-                                      'targetClass2': '',
-                                      'targetClass3': ''},
- 'main-vanguard-ore-extractor': {'armor': 200,
-                                 'asteroidCapacity': 5,
-                                 'capitalAbility': None,
-                                 'category': 'FRIGATE',
-                                 'cloak': False,
-                                 'cost': {'crystal': 6000,
-                                          'eonium': 4000,
-                                          'metal': 10000},
-                                 'damage': 0,
-                                 'empDamage': 0,
-                                 'empResistance': 10,
-                                 'eta': 7,
-                                 'faction': 'VANGUARD',
-                                 'gun': 0,
-                                 'id': 'main-vanguard-ore-extractor',
-                                 'init': 12,
-                                 'name': 'Ore Extractor',
-                                 'resourceCapacity': 0,
-                                 'shipClass': 'MEDIUM',
-                                 'speed': 9,
-                                 'targetClass1': 'ROIDS',
-                                 'targetClass2': '',
-                                 'targetClass3': ''},
- 'main-vanguard-picket': {'armor': 40,
-                          'asteroidCapacity': 0,
-                          'capitalAbility': None,
-                          'category': 'FIGHTER',
-                          'cloak': False,
-                          'cost': {'crystal': 650, 'eonium': 450, 'metal': 1100},
-                          'damage': 11,
-                          'empDamage': 0,
-                          'empResistance': 12,
-                          'eta': 1,
-                          'faction': 'VANGUARD',
-                          'gun': 7,
-                          'id': 'main-vanguard-picket',
-                          'init': 5,
-                          'name': 'Picket',
-                          'resourceCapacity': 0,
-                          'shipClass': 'LIGHT',
-                          'speed': 10,
-                          'targetClass1': 'LIGHT',
-                          'targetClass2': 'MEDIUM',
-                          'targetClass3': 'HEAVY'},
- 'main-vanguard-sentinel': {'armor': 139,
+                             'shipClass': 'LIGHT',
+                             'speed': 10,
+                             'subversionDamage': 0,
+                             'subversionResistance': 35,
+                             'targetClass1': 'FRIGATE',
+                             'targetClass2': '',
+                             'targetClass3': ''},
+ 'main-vanguard-colossus': {'armor': 55,
                             'asteroidCapacity': 0,
                             'capitalAbility': None,
                             'category': 'DESTROYER',
                             'cloak': False,
-                            'cost': {'crystal': 2400, 'eonium': 1500, 'metal': 3800},
-                            'damage': 72,
-                            'empDamage': 0,
-                            'empResistance': 16,
-                            'eta': 3,
+                            'cost': {'crystal': 250, 'eonium': 250, 'metal': 250},
+                            'damage': 0,
+                            'description': 'Medium EMP platform — disables enemy '
+                                           'groups with disruption pulses',
+                            'empDamage': 15,
+                            'empResistance': 90,
+                            'eta': 9,
                             'faction': 'VANGUARD',
-                            'gun': 19,
-                            'id': 'main-vanguard-sentinel',
-                            'init': 4,
-                            'name': 'Sentinel',
+                            'gun': 1,
+                            'id': 'main-vanguard-colossus',
+                            'init': 3,
+                            'name': 'Colossus',
+                            'nonCombat': False,
                             'resourceCapacity': 0,
                             'shipClass': 'MEDIUM',
                             'speed': 9,
-                            'targetClass1': 'LIGHT',
-                            'targetClass2': 'MEDIUM',
-                            'targetClass3': 'HEAVY'},
- 'main-vanguard-siege-harvester': {'armor': 380,
-                                   'asteroidCapacity': 18,
-                                   'capitalAbility': None,
-                                   'category': 'CRUISER',
-                                   'cloak': False,
-                                   'cost': {'crystal': 13000,
-                                            'eonium': 9000,
-                                            'metal': 22000},
-                                   'damage': 0,
-                                   'empDamage': 0,
-                                   'empResistance': 20,
-                                   'eta': 9,
-                                   'faction': 'VANGUARD',
-                                   'gun': 0,
-                                   'id': 'main-vanguard-siege-harvester',
-                                   'init': 12,
-                                   'name': 'Siege Harvester',
-                                   'resourceCapacity': 0,
-                                   'shipClass': 'HEAVY',
-                                   'speed': 8,
-                                   'targetClass1': 'ROIDS',
-                                   'targetClass2': '',
-                                   'targetClass3': ''},
- 'main-vanguard-sovereign': {'armor': 420,
+                            'subversionDamage': 0,
+                            'subversionResistance': 90,
+                            'targetClass1': 'FIGHTER',
+                            'targetClass2': 'CORVETTE',
+                            'targetClass3': 'BATTLESHIP'},
+ 'main-vanguard-core-driller': {'armor': 280,
+                                'asteroidCapacity': 0,
+                                'capitalAbility': {'maxAbsorptionPercent': 10,
+                                                   'shieldAbsorptionPercent': 1,
+                                                   'type': 'shield_aura'},
+                                'category': 'DESTROYER',
+                                'cloak': True,
+                                'cost': {'crystal': 1500,
+                                         'eonium': 1500,
+                                         'metal': 1500},
+                                'damage': 0,
+                                'description': 'Vanguard command capital ship — '
+                                               'projects a shield aura that absorbs '
+                                               'damage for the entire fleet',
+                                'empDamage': 0,
+                                'empResistance': 15,
+                                'eta': 8,
+                                'faction': 'VANGUARD',
+                                'gun': 1,
+                                'id': 'main-vanguard-core-driller',
+                                'init': 0,
+                                'name': 'Core Driller',
+                                'nonCombat': False,
+                                'resourceCapacity': 0,
+                                'shipClass': 'SPECIAL',
+                                'speed': 7,
+                                'subversionDamage': 0,
+                                'subversionResistance': 15,
+                                'targetClass1': '',
+                                'targetClass2': '',
+                                'targetClass3': ''},
+ 'main-vanguard-guardian': {'armor': 35,
+                            'asteroidCapacity': 0,
+                            'capitalAbility': None,
+                            'category': 'CORVETTE',
+                            'cloak': False,
+                            'cost': {'crystal': 150, 'eonium': 180, 'metal': 150},
+                            'damage': 20,
+                            'description': 'Armored escort built to absorb punishment '
+                                           'and hold the line',
+                            'empDamage': 0,
+                            'empResistance': 65,
+                            'eta': 8,
+                            'faction': 'VANGUARD',
+                            'gun': 1,
+                            'id': 'main-vanguard-guardian',
+                            'init': 11,
+                            'name': 'Guardian',
+                            'nonCombat': False,
+                            'resourceCapacity': 0,
+                            'shipClass': 'LIGHT',
+                            'speed': 10,
+                            'subversionDamage': 0,
+                            'subversionResistance': 65,
+                            'targetClass1': 'FIGHTER',
+                            'targetClass2': 'FRIGATE',
+                            'targetClass3': ''},
+ 'main-vanguard-imperator': {'armor': 85,
                              'asteroidCapacity': 0,
                              'capitalAbility': None,
                              'category': 'BATTLESHIP',
                              'cloak': False,
-                             'cost': {'crystal': 9900, 'eonium': 7200, 'metal': 14400},
-                             'damage': 200,
-                             'empDamage': 0,
-                             'empResistance': 35,
-                             'eta': 5,
+                             'cost': {'crystal': 510, 'eonium': 510, 'metal': 510},
+                             'damage': 0,
+                             'description': 'Vanguard heavy EMP battleship — '
+                                            'overwhelming disruption output',
+                             'empDamage': 25,
+                             'empResistance': 88,
+                             'eta': 10,
                              'faction': 'VANGUARD',
-                             'gun': 34,
-                             'id': 'main-vanguard-sovereign',
-                             'init': 6,
-                             'name': 'Sovereign',
+                             'gun': 1,
+                             'id': 'main-vanguard-imperator',
+                             'init': 5,
+                             'name': 'Imperator',
+                             'nonCombat': False,
                              'resourceCapacity': 0,
                              'shipClass': 'HEAVY',
                              'speed': 8,
-                             'targetClass1': 'MEDIUM',
-                             'targetClass2': 'HEAVY',
-                             'targetClass3': 'LIGHT'},
- 'main-vanguard-supply-runner': {'armor': 150,
+                             'subversionDamage': 0,
+                             'subversionResistance': 88,
+                             'targetClass1': 'CRUISER',
+                             'targetClass2': 'DESTROYER',
+                             'targetClass3': ''},
+ 'main-vanguard-ironclad-freighter': {'armor': 50,
+                                      'asteroidCapacity': 10,
+                                      'capitalAbility': None,
+                                      'category': 'FRIGATE',
+                                      'cloak': False,
+                                      'cost': {'crystal': 240,
+                                               'eonium': 240,
+                                               'metal': 240},
+                                      'damage': 0,
+                                      'description': 'Heavily plated Vanguard mining '
+                                                     'hauler for deep-space extraction '
+                                                     'runs',
+                                      'empDamage': 0,
+                                      'empResistance': 85,
+                                      'eta': 9,
+                                      'faction': 'VANGUARD',
+                                      'gun': 1,
+                                      'id': 'main-vanguard-ironclad-freighter',
+                                      'init': 30,
+                                      'name': 'Ironclad Freighter',
+                                      'nonCombat': True,
+                                      'resourceCapacity': 0,
+                                      'shipClass': 'MEDIUM',
+                                      'speed': 9,
+                                      'subversionDamage': 0,
+                                      'subversionResistance': 85,
+                                      'targetClass1': 'ROIDS',
+                                      'targetClass2': '',
+                                      'targetClass3': ''},
+ 'main-vanguard-ore-extractor': {'armor': 20,
+                                 'asteroidCapacity': 5,
+                                 'capitalAbility': None,
+                                 'category': 'FIGHTER',
+                                 'cloak': False,
+                                 'cost': {'crystal': 100, 'eonium': 100, 'metal': 100},
+                                 'damage': 0,
+                                 'description': 'Sturdy Vanguard mining barge with '
+                                                'reinforced drill arrays',
+                                 'empDamage': 0,
+                                 'empResistance': 33,
+                                 'eta': 8,
+                                 'faction': 'VANGUARD',
+                                 'gun': 1,
+                                 'id': 'main-vanguard-ore-extractor',
+                                 'init': 30,
+                                 'name': 'Ore Extractor',
+                                 'nonCombat': True,
+                                 'resourceCapacity': 0,
+                                 'shipClass': 'LIGHT',
+                                 'speed': 10,
+                                 'subversionDamage': 0,
+                                 'subversionResistance': 33,
+                                 'targetClass1': 'ROIDS',
+                                 'targetClass2': '',
+                                 'targetClass3': ''},
+ 'main-vanguard-picket': {'armor': 20,
+                          'asteroidCapacity': 0,
+                          'capitalAbility': None,
+                          'category': 'FIGHTER',
+                          'cloak': False,
+                          'cost': {'crystal': 90, 'eonium': 110, 'metal': 90},
+                          'damage': 11,
+                          'description': 'Light escort screen — holds the line until '
+                                         'the heavies arrive',
+                          'empDamage': 0,
+                          'empResistance': 35,
+                          'eta': 8,
+                          'faction': 'VANGUARD',
+                          'gun': 1,
+                          'id': 'main-vanguard-picket',
+                          'init': 9,
+                          'name': 'Picket',
+                          'nonCombat': False,
+                          'resourceCapacity': 0,
+                          'shipClass': 'LIGHT',
+                          'speed': 10,
+                          'subversionDamage': 0,
+                          'subversionResistance': 35,
+                          'targetClass1': 'CORVETTE',
+                          'targetClass2': '',
+                          'targetClass3': ''},
+ 'main-vanguard-sentinel': {'armor': 50,
+                            'asteroidCapacity': 0,
+                            'capitalAbility': None,
+                            'category': 'FRIGATE',
+                            'cloak': False,
+                            'cost': {'crystal': 220, 'eonium': 250, 'metal': 220},
+                            'damage': 30,
+                            'description': 'Adaptive medium destroyer with balanced '
+                                           'multi-role firepower',
+                            'empDamage': 0,
+                            'empResistance': 88,
+                            'eta': 9,
+                            'faction': 'VANGUARD',
+                            'gun': 1,
+                            'id': 'main-vanguard-sentinel',
+                            'init': 12,
+                            'name': 'Sentinel',
+                            'nonCombat': False,
+                            'resourceCapacity': 0,
+                            'shipClass': 'MEDIUM',
+                            'speed': 9,
+                            'subversionDamage': 0,
+                            'subversionResistance': 88,
+                            'targetClass1': 'CORVETTE',
+                            'targetClass2': 'FIGHTER',
+                            'targetClass3': ''},
+ 'main-vanguard-sovereign': {'armor': 75,
+                             'asteroidCapacity': 0,
+                             'capitalAbility': None,
+                             'category': 'CRUISER',
+                             'cloak': False,
+                             'cost': {'crystal': 420, 'eonium': 420, 'metal': 420},
+                             'damage': 0,
+                             'description': 'Heavy EMP cruiser that shuts down enemy '
+                                            'frigates and battleships',
+                             'empDamage': 20,
+                             'empResistance': 83,
+                             'eta': 10,
+                             'faction': 'VANGUARD',
+                             'gun': 1,
+                             'id': 'main-vanguard-sovereign',
+                             'init': 4,
+                             'name': 'Sovereign',
+                             'nonCombat': False,
+                             'resourceCapacity': 0,
+                             'shipClass': 'HEAVY',
+                             'speed': 8,
+                             'subversionDamage': 0,
+                             'subversionResistance': 83,
+                             'targetClass1': 'FRIGATE',
+                             'targetClass2': 'BATTLESHIP',
+                             'targetClass3': ''},
+ 'main-vanguard-subverter': {'armor': 70,
+                             'asteroidCapacity': 0,
+                             'capitalAbility': None,
+                             'category': 'CRUISER',
+                             'cloak': False,
+                             'cost': {'crystal': 560, 'eonium': 560, 'metal': 520},
+                             'damage': 0,
+                             'description': 'Vanguard infiltration cruiser — boards '
+                                            'and seizes enemy warships mid-battle '
+                                            'instead of destroying them',
+                             'empDamage': 0,
+                             'empResistance': 80,
+                             'eta': 10,
+                             'faction': 'VANGUARD',
+                             'gun': 1,
+                             'id': 'main-vanguard-subverter',
+                             'init': 15,
+                             'name': 'Subverter',
+                             'nonCombat': False,
+                             'resourceCapacity': 0,
+                             'shipClass': 'HEAVY',
+                             'speed': 8,
+                             'subversionDamage': 40,
+                             'subversionResistance': 90,
+                             'targetClass1': 'DESTROYER',
+                             'targetClass2': 'CRUISER',
+                             'targetClass3': ''},
+ 'main-vanguard-supply-runner': {'armor': 45,
                                  'asteroidCapacity': 0,
                                  'capitalAbility': None,
                                  'category': 'FRIGATE',
                                  'cloak': False,
-                                 'cost': {'crystal': 4000,
-                                          'eonium': 2500,
-                                          'metal': 8000},
+                                 'cost': {'crystal': 230, 'eonium': 230, 'metal': 230},
                                  'damage': 0,
+                                 'description': 'Armored Vanguard transport built for '
+                                                'sustained supply runs',
                                  'empDamage': 0,
-                                 'empResistance': 10,
-                                 'eta': 6,
+                                 'empResistance': 85,
+                                 'eta': 9,
                                  'faction': 'VANGUARD',
-                                 'gun': 0,
+                                 'gun': 1,
                                  'id': 'main-vanguard-supply-runner',
-                                 'init': 12,
+                                 'init': 35,
                                  'name': 'Supply Runner',
+                                 'nonCombat': True,
                                  'resourceCapacity': 50000,
                                  'shipClass': 'MEDIUM',
                                  'speed': 9,
+                                 'subversionDamage': 0,
+                                 'subversionResistance': 85,
                                  'targetClass1': 'RESOURCES',
                                  'targetClass2': '',
                                  'targetClass3': ''},
- 'main-vanguard-titan': {'armor': 250,
+ 'main-vanguard-titan': {'armor': 50,
                          'asteroidCapacity': 0,
                          'capitalAbility': None,
-                         'category': 'CRUISER',
+                         'category': 'FRIGATE',
                          'cloak': False,
-                         'cost': {'crystal': 4900, 'eonium': 3500, 'metal': 7800},
-                         'damage': 112,
+                         'cost': {'crystal': 210, 'eonium': 260, 'metal': 210},
+                         'damage': 32,
+                         'description': 'Versatile medium battleship with steady guns',
                          'empDamage': 0,
-                         'empResistance': 24,
-                         'eta': 4,
+                         'empResistance': 90,
+                         'eta': 9,
                          'faction': 'VANGUARD',
-                         'gun': 25,
+                         'gun': 1,
                          'id': 'main-vanguard-titan',
-                         'init': 5,
+                         'init': 12,
                          'name': 'Titan',
+                         'nonCombat': False,
                          'resourceCapacity': 0,
-                         'shipClass': 'HEAVY',
-                         'speed': 8,
-                         'targetClass1': 'MEDIUM',
-                         'targetClass2': 'HEAVY',
-                         'targetClass3': 'LIGHT'}}
-# --- PDS (Planetary Defense Structures) Combat Definitions ---
+                         'shipClass': 'MEDIUM',
+                         'speed': 9,
+                         'subversionDamage': 0,
+                         'subversionResistance': 90,
+                         'targetClass1': 'CRUISER',
+                         'targetClass2': 'BATTLESHIP',
+                         'targetClass3': ''}}
+
+
 PDS_DEFINITIONS: Dict[str, Dict[str, Any]] = {
     "main-ion-cannon": {
         "id": "main-ion-cannon", "name": "Ion Cannon", "category": "PDS", "shipClass": "PDS",
@@ -904,7 +996,7 @@ class CombatGroup:
     is_pds: bool = False
     is_shield: bool = False
     current_hp: float = 0.0
-    emp_disabled: bool = False
+    emp_disabled: int = 0  # number of ships in this group stunned by EMP this round
     cost: Dict[str, int] = field(default_factory=dict)
     resource_capacity: int = 0
     asteroid_capacity: int = 0
@@ -914,6 +1006,13 @@ class CombatGroup:
     fleet_name: str = ""
     initial_count: int = 0
     evasion: float = 0.0
+    category: str = ""
+    non_combat: bool = False
+    subversion_damage: float = 0.0
+    subversion_resistance: float = 0.0
+    gun_dead: int = 0
+    steal_spent: int = 0
+    stolen_away: int = 0
 
     def __post_init__(self):
         if self.initial_count == 0 and self.count > 0:
@@ -1128,6 +1227,20 @@ parse_deep_scan = parse_scan_record
 
 
 
+def _matches_target_class(target: 'CombatGroup', p_class: str, is_pds: bool = False) -> bool:
+    if not p_class:
+        return False
+    if target.category and target.category.upper() == p_class.upper():
+        return True
+    if is_pds or p_class.upper() in ("LIGHT", "MEDIUM", "HEAVY", "SPECIAL"):
+        if target.ship_class and target.ship_class.upper() == p_class.upper():
+            return True
+    if p_class.upper() == "ROIDS" and target.asteroid_capacity > 0:
+        return True
+    if p_class.upper() == "RESOURCES" and (target.resource_capacity > 0 or getattr(target, "non_combat", False)):
+        return True
+    return False
+
 def simulate_combat(
     attacker_fleet: Optional[Dict[str, int]] = None,
     defender_fleet: Optional[Dict[str, int]] = None,
@@ -1164,10 +1277,10 @@ def simulate_combat(
         # Attackers do not have home bonus (1.0)
         atk_armor_mult = 1.0 + (atk_hull_lvl * 0.05)
     if def_armor_mult is None:
-        # Official Formula: Armor = floor(baseArmor * homeBonus * researchBonus)
-        # Home Bonus = 1.10 (only when defending at home), Research Bonus = 1 + (Hulls * 0.05)
-        def_home_bonus = 1.10 if (defender_pds or def_hull_lvl >= 0) else 1.0
-        def_armor_mult = def_home_bonus * (1.0 + (def_hull_lvl * 0.05))
+        # Official Formula: Armor = floor(baseArmor * (1.0 + homeBonus(0.10) + hullsBonus + soldierBonus))
+        def_home_bonus = 0.10 if (defender_pds or def_hull_lvl >= 0) else 0.0
+        def_soldier_bonus = float(defender_research.get("SoldierBonus", 0) or 0)
+        def_armor_mult = 1.0 + def_home_bonus + (def_hull_lvl * 0.05) + def_soldier_bonus
     pds_mult = 1.0 + (def_pds_lvl * 0.03)
 
     # Normalize list-format single fleets if passed
@@ -1236,15 +1349,12 @@ def simulate_combat(
             def_info = SHIP_DEFINITIONS.get(s_id, {
                 "name": s_id, "armor": 100, "gun": 10, "damage": 20,
                 "empDamage": 0, "empResistance": 10, "init": 6,
-                "shipClass": "MEDIUM", "targetClass1": "MEDIUM",
-                "targetClass2": "LIGHT", "targetClass3": "HEAVY",
+                "shipClass": "MEDIUM", "targetClass1": "",
+                "targetClass2": "", "targetClass3": "",
                 "resourceCapacity": 0, "asteroidCapacity": 0, "cost": {"metal": 5000, "crystal": 2000, "eonium": 1000}
             })
             base_armor = math.floor(def_info.get("armor", 50) * atk_armor_mult)
-            if def_info.get("damage", 0) == 0 and def_info.get("empDamage", 0) > 0:
-                base_dmg = 0.0
-            else:
-                base_dmg = float(def_info.get("damage", 0)) if def_info.get("damage", 0) > 0 else (def_info.get("gun", 0) * 2.5)
+            base_dmg = float(def_info.get("damage") or 0)
             attacker_groups.append(CombatGroup(
                 unit_id=s_id,
                 name=def_info.get("name", s_id),
@@ -1256,9 +1366,9 @@ def simulate_combat(
                 emp_resistance=def_info.get("empResistance", 10),
                 init=def_info.get("init", 6),
                 ship_class=def_info.get("shipClass", "MEDIUM"),
-                target_class1=def_info.get("targetClass1", "MEDIUM"),
-                target_class2=def_info.get("targetClass2", "LIGHT"),
-                target_class3=def_info.get("targetClass3", "HEAVY"),
+                target_class1=def_info.get("targetClass1", "") or "",
+                target_class2=def_info.get("targetClass2", "") or "",
+                target_class3=def_info.get("targetClass3", "") or "",
                 side="attacker",
                 cost=def_info.get("cost", {}),
                 resource_capacity=def_info.get("resourceCapacity", 0),
@@ -1267,7 +1377,11 @@ def simulate_combat(
                 cloak=bool(def_info.get("cloak", False)),
                 fleet_id=f_id,
                 fleet_name=f_name,
-                evasion=float(def_info.get("evasion", 0.0))
+                evasion=float(def_info.get("evasion", 0.0)),
+                category=def_info.get("category", ""),
+                non_combat=bool(def_info.get("nonCombat", False)),
+                subversion_damage=float(def_info.get("subversionDamage", 0) or 0),
+                subversion_resistance=float(def_info.get("subversionResistance", 0) or 0),
             ))
 
     # 2. Defender Fleets (Each enabled fleet adds its ships tagged with fleet_id and fleet_name)
@@ -1289,15 +1403,12 @@ def simulate_combat(
             def_info = SHIP_DEFINITIONS.get(s_id, {
                 "name": s_id, "armor": 100, "gun": 10, "damage": 20,
                 "empDamage": 0, "empResistance": 10, "init": 6,
-                "shipClass": "MEDIUM", "targetClass1": "MEDIUM",
-                "targetClass2": "LIGHT", "targetClass3": "HEAVY",
+                "shipClass": "MEDIUM", "targetClass1": "",
+                "targetClass2": "", "targetClass3": "",
                 "resourceCapacity": 0, "asteroidCapacity": 0, "cost": {"metal": 5000, "crystal": 2000, "eonium": 1000}
             })
             base_armor = math.floor(def_info.get("armor", 50) * def_armor_mult)
-            if def_info.get("damage", 0) == 0 and def_info.get("empDamage", 0) > 0:
-                base_dmg = 0.0
-            else:
-                base_dmg = float(def_info.get("damage", 0)) if def_info.get("damage", 0) > 0 else (def_info.get("gun", 0) * 2.5)
+            base_dmg = float(def_info.get("damage") or 0)
             defender_groups.append(CombatGroup(
                 unit_id=s_id,
                 name=def_info.get("name", s_id),
@@ -1309,9 +1420,9 @@ def simulate_combat(
                 emp_resistance=def_info.get("empResistance", 10),
                 init=def_info.get("init", 6),
                 ship_class=def_info.get("shipClass", "MEDIUM"),
-                target_class1=def_info.get("targetClass1", "MEDIUM"),
-                target_class2=def_info.get("targetClass2", "LIGHT"),
-                target_class3=def_info.get("targetClass3", "HEAVY"),
+                target_class1=def_info.get("targetClass1", "") or "",
+                target_class2=def_info.get("targetClass2", "") or "",
+                target_class3=def_info.get("targetClass3", "") or "",
                 side="defender",
                 cost=def_info.get("cost", {}),
                 resource_capacity=def_info.get("resourceCapacity", 0),
@@ -1320,7 +1431,11 @@ def simulate_combat(
                 cloak=bool(def_info.get("cloak", False)),
                 fleet_id=f_id,
                 fleet_name=f_name,
-                evasion=float(def_info.get("evasion", 0.0))
+                evasion=float(def_info.get("evasion", 0.0)),
+                category=def_info.get("category", ""),
+                non_combat=bool(def_info.get("nonCombat", False)),
+                subversion_damage=float(def_info.get("subversionDamage", 0) or 0),
+                subversion_resistance=float(def_info.get("subversionResistance", 0) or 0),
             ))
 
     # 3. Defender PDS
@@ -1353,10 +1468,10 @@ def simulate_combat(
             else:
                 pds_dmg = p_def.get("damage", 80) * level * pds_mult
                 pds_armor = p_def.get("armor", 300) * level * pds_mult
-                defender_groups.append(CombatGroup(
+                turret = CombatGroup(
                     unit_id=matched_id,
                     name=p_def["name"],
-                    count=level,
+                    count=1,
                     armor=pds_armor,
                     gun=p_def.get("gun", 15) * level,
                     damage=pds_dmg,
@@ -1369,10 +1484,12 @@ def simulate_combat(
                     target_class3=p_def.get("targetClass3", "LIGHT"),
                     side="defender",
                     is_pds=True,
+                    current_hp=pds_armor,
                     cost=p_def.get("cost", {}),
                     fleet_id="def_pds",
                     fleet_name="Planetary Defenses"
-                ))
+                )
+                defender_groups.append(turret)
 
     # Record Initial Totals for Summary
     atk_start_counts: Dict[str, int] = {}
@@ -1386,304 +1503,22 @@ def simulate_combat(
     round_details: List[Dict[str, Any]] = []
     current_shield_hp = shield_max_hp
 
-    # --- Combat Round Loop ---
-    for r_num in range(1, max_rounds + 1):
-        # Check active units
-        live_atk = [g for g in attacker_groups if g.count > 0]
-        live_def = [g for g in defender_groups if g.count > 0]
-
-        if not live_atk or not live_def:
-            break
-
-        round_events: List[str] = []
-        round_actions: List[Dict[str, Any]] = []
-
-        # Calculate Imperator Shield Aura for each side (8% per Imperator, max 25%)
-        atk_imperator_count = sum(g.count for g in live_atk if g.unit_id == "main-vanguard-imperator")
-        def_imperator_count = sum(g.count for g in live_def if g.unit_id == "main-vanguard-imperator")
-        atk_aura_pct = min(0.25, atk_imperator_count * 0.08)
-        def_aura_pct = min(0.25, def_imperator_count * 0.08)
-
-        # Track total damage absorbed by Imperator Shield Aura to apply structural damage to Imperators
-        atk_absorbed_by_aura_total = 0.0
-        def_absorbed_by_aura_total = 0.0
-
-        # Gather all units and sort by initiative (lower initiative fires first; attacker fires first on ties)
-        all_units = live_atk + live_def
-        all_units.sort(key=lambda u: (u.init, 0 if u.side == "attacker" else 1))
-
-        for shooter in all_units:
-            if shooter.count <= 0 or shooter.emp_disabled:
-                continue
-
-            target_side = "defender" if shooter.side == "attacker" else "attacker"
-            enemies = [e for e in (live_def if target_side == "defender" else live_atk) if e.count > 0]
-
-            if not enemies:
-                break
-
-            # 1. Target Priority Candidate Selection (ordered by preference, taking Cloak into account in Round 1)
-            targetable_enemies = enemies
-            if r_num == 1:
-                # Cloaked ships (like Synthara Oracle) cannot be targeted in round 1 if other ships exist
-                uncloaked = [e for e in enemies if not e.cloak]
-                if uncloaked:
-                    targetable_enemies = uncloaked
-
-            # Select SINGLE ACTIVE target class according to shooter's target priority classes
-            # A ship group engages targets strictly from its highest available priority class in this round
-            # SPECIAL capital ships (Imperator, Oblivion, Oracle) are screened behind standard battleline ships
-            # Pegasus Galaxy official target efficiency:
-            # Primary (1st) = 100%, Secondary (2nd) = 80%, Tertiary (3rd) = 70%, Fallback = 100%
-            target_candidates: List[CombatGroup] = []
-            target_efficiency: float = 1.0
-
-            for p_idx, p_class in enumerate([shooter.target_class1, shooter.target_class2, shooter.target_class3]):
-                if not p_class:
-                    continue
-                matching = [e for e in targetable_enemies if e.ship_class == p_class]
-                if matching:
-                    target_candidates = matching
-                    target_efficiency = 1.0 if p_idx == 0 else (0.80 if p_idx == 1 else 0.70)
-                    break
-                elif p_class == 'HEAVY':
-                    # If all standard HEAVY ships are down, engage screened SPECIAL capital ships
-                    matching_special = [e for e in targetable_enemies if e.ship_class == 'SPECIAL']
-                    if matching_special:
-                        target_candidates = matching_special
-                        target_efficiency = 1.0 if p_idx == 0 else (0.80 if p_idx == 1 else 0.70)
-                        break
-
-            # If none of the 3 priority classes have targets, fallback to any remaining enemy targets at 100%
-            if not target_candidates:
-                target_candidates = sorted(targetable_enemies, key=lambda e: (1 if e.ship_class == 'SPECIAL' else 0))
-                target_efficiency = 1.0
-
-            if not target_candidates:
-                continue
-
-            # 2. Damage Output Calculation & Kinetic Spillover (quantity * damage * targetEfficiency)
-            raw_firepower = shooter.count * shooter.damage * target_efficiency
-            total_dmg = raw_firepower
-
-            # 3. Shield Absorption (Planetary Shield Generator for defender targets)
-            absorbed_pds = 0.0
-            if target_side == "defender" and current_shield_hp > 0 and shield_absorption_pct > 0:
-                potential_absorb = total_dmg * shield_absorption_pct
-                absorbed_pds = min(potential_absorb, current_shield_hp)
-                current_shield_hp -= absorbed_pds
-                total_dmg -= absorbed_pds
-
-            # 4. Imperator Shield Aura Absorption (Fleet-wide protection: 8% per Imperator, max 25%)
-            absorbed_aura = 0.0
-            aura_pct = def_aura_pct if target_side == "defender" else atk_aura_pct
-            if aura_pct > 0 and total_dmg > 0:
-                absorbed_aura = total_dmg * aura_pct
-                total_dmg -= absorbed_aura
-                if target_side == "attacker":
-                    atk_absorbed_by_aura_total += absorbed_aura
-                else:
-                    def_absorbed_by_aura_total += absorbed_aura
-
-            # 5. Casualty & Damage Spillover across targets
-            if shooter.damage > 0 and total_dmg > 0:
-                remaining_dmg = total_dmg
-                for chosen_target in target_candidates:
-                    if remaining_dmg <= 0:
-                        break
-                    if chosen_target.count <= 0:
-                        continue
-
-                    # Calculate how many ships of this target group can be destroyed with remaining damage
-                    target_evasion = getattr(chosen_target, "evasion", 0.0)
-                    if target_evasion > 0 and shooter.gun > 0:
-                        effective_gun = max(5.0, shooter.gun - target_evasion)
-                        evasion_mult = effective_gun / shooter.gun
-                    elif target_evasion > 0 and shooter.gun == 0:
-                        evasion_mult = max(0.05, 1.0 - (target_evasion / 100.0))
-                    else:
-                        evasion_mult = 1.0
-
-                    effective_remaining_dmg = remaining_dmg * evasion_mult
-                    destroyed = min(chosen_target.count, int(effective_remaining_dmg // chosen_target.armor))
-                    if destroyed == 0 and effective_remaining_dmg > (chosen_target.armor * 0.75):
-                        destroyed = 1
-
-                    dmg_used_effective = min(effective_remaining_dmg, destroyed * chosen_target.armor)
-                    dmg_used_raw = (dmg_used_effective / evasion_mult) if evasion_mult > 0 else dmg_used_effective
-                    if destroyed == 0 and dmg_used_effective == 0:
-                        # Cannot destroy even 1 ship, damage expends against armor or carries over
-                        break
-
-                    chosen_target.count -= destroyed
-                    remaining_dmg -= dmg_used_raw
-                    dmg_used = dmg_used_effective
-
-                    eff_note = f" ({int(target_efficiency * 100)}% eff)" if target_efficiency < 1.0 else ""
-                    side_label = "🛡️ Defender" if shooter.side == "defender" else "🚀 Attacker"
-                    shooter_label = f"[{shooter.fleet_name}] {shooter.count:,}x {shooter.name}" if shooter.fleet_name else f"{shooter.count:,}x {shooter.name}"
-                    target_label = f"[{chosen_target.fleet_name}] {chosen_target.name}" if chosen_target.fleet_name else chosen_target.name
-                    msg = f"{side_label} {shooter_label} (Init {shooter.init}) fired at {target_label} -> dealt {int(dmg_used):,} dmg{eff_note}"
-                    if destroyed > 0:
-                        msg += f", destroyed {destroyed:,} ships"
-                    else:
-                        msg += f", 0 destroyed ({chosen_target.count:,} remaining)"
-                    round_events.append(msg)
-
-                    action_data = {
-                        "firingShipGroup": shooter.name,
-                        "firingFleet": shooter.fleet_name,
-                        "firingCount": shooter.count,
-                        "init": shooter.init,
-                        "side": shooter.side,
-                        "targetShipGroup": chosen_target.name,
-                        "targetFleet": chosen_target.fleet_name,
-                        "targetSide": target_side,
-                        "damageDealt": int(dmg_used),
-                        "damageAbsorbed": int(absorbed_pds + absorbed_aura) if len(round_actions) == 0 else 0,
-                        "shipsDestroyed": destroyed,
-                        "shipsEmped": 0,
-                        "empResult": {"status": "not_attempted"}
-                    }
-                    round_actions.append(action_data)
-
-                    # Oblivion Siege Barrier (Reflects 15% of kinetic damage back at attacker)
-                    if chosen_target.unit_id == "main-ashkari-oblivion" and dmg_used > 0:
-                        reflected_dmg = dmg_used * 0.15
-                        shooter_destroyed = min(shooter.count, int(reflected_dmg // shooter.armor))
-                        if shooter_destroyed == 0 and reflected_dmg > (shooter.armor * 0.75):
-                            shooter_destroyed = 1
-                        shooter.count -= shooter_destroyed
-                        reflect_msg = f"🛡️ Oblivion Siege Barrier reflected {int(reflected_dmg):,} damage back to {shooter.name}"
-                        if shooter_destroyed > 0:
-                            reflect_msg += f", destroyed {shooter_destroyed:,}"
-                        round_events.append(reflect_msg)
-
-            # 6. EMP Disruption Spillover (if firing group has EMP weapons)
-            # Pegasus Galaxy official: Chance = max(0.0, min(1.0, 0.5 - (targetEmpRes / 100)))
-            if shooter.emp_damage > 0:
-                remaining_emp = shooter.count * shooter.emp_damage
-                for chosen_target in target_candidates:
-                    if remaining_emp <= 0:
-                        break
-                    if chosen_target.count <= 0 or chosen_target.emp_disabled:
-                        continue
-
-                    # Oblivion / 100% resistance check
-                    if chosen_target.emp_resistance >= 100:
-                        action_data = {
-                            "firingShipGroup": shooter.name,
-                            "side": shooter.side,
-                            "targetShipGroup": chosen_target.name,
-                            "targetSide": target_side,
-                            "damageDealt": 0,
-                            "damageAbsorbed": 0,
-                            "shipsDestroyed": 0,
-                            "shipsEmped": 0,
-                            "empResult": {"status": "resisted"}
-                        }
-                        round_actions.append(action_data)
-                        round_events.append(f"🛡️ {chosen_target.name} resisted EMP disruption from {shooter.name}")
-                        continue
-
-                    # Official EMP chance per unit with evasion tracking:
-                    target_evasion = getattr(chosen_target, "evasion", 0.0)
-                    if target_evasion > 0 and shooter.gun > 0:
-                        effective_gun = max(5.0, shooter.gun - target_evasion)
-                        evasion_mult = effective_gun / shooter.gun
-                    elif target_evasion > 0 and shooter.gun == 0:
-                        evasion_mult = max(0.05, 1.0 - (target_evasion / 100.0))
-                    else:
-                        evasion_mult = 1.0
-
-                    emp_chance = max(0.0, min(1.0, 0.5 - (chosen_target.emp_resistance / 100.0))) * evasion_mult
-                    expected_disabled = int(round(chosen_target.count * emp_chance)) if emp_chance > 0 else 0
-
-                    if expected_disabled > 0 and not chosen_target.is_pds:
-                        chosen_target.emp_disabled = True
-                        action_data = {
-                            "firingShipGroup": shooter.name,
-                            "side": shooter.side,
-                            "targetShipGroup": chosen_target.name,
-                            "targetSide": target_side,
-                            "damageDealt": 0,
-                            "damageAbsorbed": 0,
-                            "shipsDestroyed": 0,
-                            "shipsEmped": expected_disabled,
-                            "empResult": {"status": "disabled"}
-                        }
-                        round_actions.append(action_data)
-                        round_events.append(f"⚡ {shooter.name} EMP disrupted {expected_disabled}/{chosen_target.count} {chosen_target.name} ({int(emp_chance * 100)}% chance)")
-                        break
-                    else:
-                        # Resisted
-                        action_data = {
-                            "firingShipGroup": shooter.name,
-                            "side": shooter.side,
-                            "targetShipGroup": chosen_target.name,
-                            "targetSide": target_side,
-                            "damageDealt": 0,
-                            "damageAbsorbed": 0,
-                            "shipsDestroyed": 0,
-                            "shipsEmped": 0,
-                            "empResult": {"status": "resisted"}
-                        }
-                        round_actions.append(action_data)
-                        round_events.append(f"🛡️ {chosen_target.name} resisted EMP disruption from {shooter.name}")
-                        break
-
-        # Apply absorbed aura damage to protecting Imperators (8% per Imperator, max 25%)
-        if atk_absorbed_by_aura_total > 0:
-            atk_imp = next((g for g in live_atk if g.unit_id == "main-vanguard-imperator" and g.count > 0), None)
-            if atk_imp:
-                imp_lost = min(atk_imp.count, int(round(atk_absorbed_by_aura_total / atk_imp.armor)))
-                if imp_lost > 0:
-                    atk_imp.count -= imp_lost
-                    round_events.append(f"🛡️ Attacker Imperator Shield Aura absorbed {int(atk_absorbed_by_aura_total):,} fleet damage ({imp_lost} Imperators destroyed from structural stress)")
-                    round_actions.append({
-                        "firingShipGroup": "Shield Aura Absorption",
-                        "side": "defender",
-                        "targetShipGroup": "Imperator",
-                        "targetSide": "attacker",
-                        "damageDealt": int(atk_absorbed_by_aura_total),
-                        "damageAbsorbed": 0,
-                        "shipsDestroyed": imp_lost,
-                        "shipsEmped": 0,
-                        "empResult": {"status": "not_attempted"}
-                    })
-
-        if def_absorbed_by_aura_total > 0:
-            def_imp = next((g for g in live_def if g.unit_id == "main-vanguard-imperator" and g.count > 0), None)
-            if def_imp:
-                imp_lost = min(def_imp.count, int(round(def_absorbed_by_aura_total / def_imp.armor)))
-                if imp_lost > 0:
-                    def_imp.count -= imp_lost
-                    round_events.append(f"🛡️ Defender Imperator Shield Aura absorbed {int(def_absorbed_by_aura_total):,} fleet damage ({imp_lost} Imperators destroyed from structural stress)")
-                    round_actions.append({
-                        "firingShipGroup": "Shield Aura Absorption",
-                        "side": "attacker",
-                        "targetShipGroup": "Imperator",
-                        "targetSide": "defender",
-                        "damageDealt": int(def_absorbed_by_aura_total),
-                        "damageAbsorbed": 0,
-                        "shipsDestroyed": imp_lost,
-                        "shipsEmped": 0,
-                        "empResult": {"status": "not_attempted"}
-                    })
-
-        # Reset EMP disable flags at end of round
-        for g in all_units:
-            g.emp_disabled = False
-
-        # Record round details
-        round_details.append({
-            "roundNumber": r_num,
-            "events": round_events,
-            "actions": round_actions,
-            "attackerRemaining": {g.unit_id: g.count for g in live_atk if g.count > 0},
-            "defenderRemaining": {g.unit_id: g.count for g in live_def if g.count > 0},
-            "shieldRemainingHP": int(max(0, current_shield_hp))
-        })
+    # --- One engagement round (live formulae) ---
+    round_events: List[str] = []
+    round_actions: List[Dict[str, Any]] = []
+    combat_levels = float(attacker_research.get("Combat", attacker_research.get("ShipTech", 0)) or 0)
+    atk_damage_mult = 1.0 + combat_levels * 0.03
+    shield = {"hp": float(shield_max_hp), "pct": float(shield_absorption_pct)}
+    round_events.extend(resolve_engagement(attacker_groups, defender_groups, atk_damage_mult, shield))
+    current_shield_hp = shield["hp"]
+    round_details.append({
+        "roundNumber": 1,
+        "events": round_events,
+        "actions": round_actions,
+        "attackerRemaining": {g.unit_id: g.count for g in attacker_groups if g.count > 0},
+        "defenderRemaining": {g.unit_id: g.count for g in defender_groups if g.count > 0},
+        "shieldRemainingHP": int(max(0, current_shield_hp)),
+    })
 
     # --- Battle Outcome Evaluation ---
     surviving_atk: Dict[str, int] = {}
@@ -1705,21 +1540,32 @@ def simulate_combat(
     total_def_lost = sum(def_lost_counts.values())
     total_def_survived = total_def_start - total_def_lost
 
-    if total_def_survived == 0 and total_atk_survived > 0:
+    def_stunned = sum(min(g.emp_disabled, g.count) for g in defender_groups if not g.is_shield)
+    attacker_alive = sum(g.count for g in attacker_groups)
+    haul_ready = sum(
+        max(0, g.count - min(g.emp_disabled, g.count)) * ((g.resource_capacity or 0) + (g.asteroid_capacity or 0))
+        for g in attacker_groups
+    )
+    wiped = total_def_survived == 0 and total_def_start > 0
+    control = total_def_start > 0 and (def_stunned / total_def_start) >= 0.20 and attacker_alive > 0
+    can_haul = haul_ready > 0 and attacker_alive > 0
+    if wiped or can_haul or control:
         outcome = "attacker"
-        outcome_detail = "Attacker Decisive Victory"
+        if wiped:
+            outcome_detail = "Defender eliminated"
+        elif can_haul:
+            outcome_detail = "Attacker can land cargo"
+        else:
+            outcome_detail = "EMP control, no loot"
+        allow_loot = bool(wiped or can_haul)
     elif total_atk_survived == 0 and total_def_survived > 0:
         outcome = "defender"
-        outcome_detail = "Defender Decisive Victory"
-    elif total_def_lost > total_atk_lost * 1.5:
-        outcome = "attacker"
-        outcome_detail = "Attacker Pyrrhic Victory"
-    elif total_atk_lost > total_def_lost * 1.5:
-        outcome = "defender"
-        outcome_detail = "Defender Repelled Assault"
+        outcome_detail = "Attacker eliminated"
+        allow_loot = False
     else:
-        outcome = "draw"
-        outcome_detail = "Tactical Stalemate / Ceasefire"
+        outcome = "defender"
+        outcome_detail = "Repelled"
+        allow_loot = False
 
     # Value calculations
     def compute_value(lost_dict: Dict[str, int], lookup_defs: List[CombatGroup]) -> Dict[str, int]:
@@ -1902,23 +1748,24 @@ def simulate_combat(
             "scoreDynamics": -pds_score_lost
         })
 
-    # Salvage Calculation (Pegasus Galaxy Official Formula)
-    # Salvage = floor(destroyedShips * shipCost * 30 / 100)
-    # - Attacker salvage = from destroyed DEFENDER ships -> carried by attacker fleet
-    # - Defender salvage = from destroyed ATTACKER ships -> applied immediately to defender planet
-    # Both sides always receive their salvage regardless of outcome.
-    atk_salvage = {
-        "metal": int(def_val_lost["metal"] * 0.30),
-        "crystal": int(def_val_lost["crystal"] * 0.30),
-        "eonium": int(def_val_lost["eonium"] * 0.30),
-    }
-    atk_salvage["total"] = atk_salvage["metal"] + atk_salvage["crystal"] + atk_salvage["eonium"]
+    # Shared salvage pool: 20% to the attacker, 80% to the defender.
+    # Only gun deaths count. Ships spent stealing are not in the pool.
+    def _gun_value(groups: List[CombatGroup]) -> Dict[str, int]:
+        metal = crystal = eonium = 0
+        for group in groups:
+            dead = int(getattr(group, "gun_dead", 0) or 0)
+            metal += group.cost.get("metal", 0) * dead
+            crystal += group.cost.get("crystal", 0) * dead
+            eonium += group.cost.get("eonium", 0) * dead
+        return {"metal": metal, "crystal": crystal, "eonium": eonium, "total": metal + crystal + eonium}
 
-    def_salvage = {
-        "metal": int(atk_val_lost["metal"] * 0.30),
-        "crystal": int(atk_val_lost["crystal"] * 0.30),
-        "eonium": int(atk_val_lost["eonium"] * 0.30),
-    }
+    gun_pool = _gun_value(attacker_groups)
+    def_guns = _gun_value(defender_groups)
+    for key in ("metal", "crystal", "eonium", "total"):
+        gun_pool[key] += def_guns[key]
+    atk_salvage = {key: int(gun_pool[key] * 0.20) for key in ("metal", "crystal", "eonium")}
+    atk_salvage["total"] = atk_salvage["metal"] + atk_salvage["crystal"] + atk_salvage["eonium"]
+    def_salvage = {key: int(gun_pool[key] * 0.80) for key in ("metal", "crystal", "eonium")}
     def_salvage["total"] = def_salvage["metal"] + def_salvage["crystal"] + def_salvage["eonium"]
 
     # Combined salvage dictionary for overall summary
@@ -1933,7 +1780,7 @@ def simulate_combat(
 
     # Cargo capacity of surviving attacker ships
     cargo_capacity = sum(
-        max(0, g.count) * g.resource_capacity
+        max(0, g.count - min(g.emp_disabled, g.count)) * g.resource_capacity
         for g in attacker_groups
     )
 
@@ -1941,20 +1788,18 @@ def simulate_combat(
     atk_initial_fleet_val = sum(g.initial_count * (g.cost.get("metal", 0) + g.cost.get("crystal", 0) + g.cost.get("eonium", 0)) for g in attacker_groups)
     def_initial_fleet_val = sum(g.initial_count * (g.cost.get("metal", 0) + g.cost.get("crystal", 0) + g.cost.get("eonium", 0)) for g in defender_groups)
 
-    # Dominance & Fairness Factors (Pegasus Galaxy Official Formula):
-    # Dominance = defenderShipsDestroyed / defenderShipsStarted
-    # DominanceFactor = max(0, min(1, (dominance - 0.2) / 0.6))
-    # FleetRatio = attackerFleetValue / defenderFleetValue
-    # FairnessFactor = 1 - 0.5 * max(0, min(1, (ratio - 1) / 2))
-    # LootMultiplier = DominanceFactor * FairnessFactor
+    # Loot is full unless the attacker is ahead on fleet value, up to a 50% cut at 3x.
     raw_dominance = (total_def_lost / total_def_start) if total_def_start > 0 else 0.0
-    dominance_factor = max(0.0, min(1.0, (raw_dominance - 0.2) / 0.6)) if raw_dominance > 0.2 else 0.0
-
     fleet_ratio = (atk_initial_fleet_val / def_initial_fleet_val) if def_initial_fleet_val > 0 else 1.0
-    fairness_penalty_ratio = max(0.0, min(1.0, (fleet_ratio - 1.0) / 2.0))
-    fairness_factor = 1.0 - (0.5 * fairness_penalty_ratio)
-
-    loot_multiplier = dominance_factor * fairness_factor
+    if not allow_loot:
+        loot_multiplier = 0.0
+    elif fleet_ratio <= 1.0:
+        loot_multiplier = 1.0
+    else:
+        loot_multiplier = 1.0 - 0.5 * min(1.0, (fleet_ratio - 1.0) / 2.0)
+    vault_level = int(defender_research.get("Vault", 0) or 0)
+    vault_protection = min(vault_level * 5, 50)
+    resource_theft_rate = 0.20 * (1.0 - vault_protection / 100.0)
 
     # Resource Theft (Plunder): Stolen = floor(defenderStockpile * 0.20 * LootMultiplier)
     # Capped by surviving Resource Hauler cargo capacity. No haulers = no theft.
@@ -1965,9 +1810,9 @@ def simulate_combat(
 
     plunder = {"metal": 0, "crystal": 0, "eonium": 0, "total": 0}
     if outcome == "attacker" and total_def_res > 0 and cargo_capacity > 0 and loot_multiplier > 0:
-        base_stolen_metal = int(def_metal * 0.20 * loot_multiplier)
-        base_stolen_crystal = int(def_crystal * 0.20 * loot_multiplier)
-        base_stolen_eonium = int(def_eonium * 0.20 * loot_multiplier)
+        base_stolen_metal = int(def_metal * resource_theft_rate * loot_multiplier)
+        base_stolen_crystal = int(def_crystal * resource_theft_rate * loot_multiplier)
+        base_stolen_eonium = int(def_eonium * resource_theft_rate * loot_multiplier)
         base_stolen_tot = base_stolen_metal + base_stolen_crystal + base_stolen_eonium
 
         if base_stolen_tot <= cargo_capacity:
@@ -1984,7 +1829,7 @@ def simulate_combat(
 
     # Asteroid Cargo Capacity of surviving attacker miners
     asteroid_capacity = sum(
-        max(0, g.count) * g.asteroid_capacity
+        max(0, g.count - min(g.emp_disabled, g.count)) * g.asteroid_capacity
         for g in attacker_groups
     )
 

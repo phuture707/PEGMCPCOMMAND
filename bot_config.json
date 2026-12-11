@@ -1,22 +1,27 @@
 {
   "enabled": true,
-  "profile_name": "Armada War",
-  "auto_claim_missions": true,
+  "profile_name": "Default Economy",
+  "auto_claim_missions": false,
   "auto_repair_pds": true,
   "auto_construct": true,
   "auto_research": true,
   "dry_run": false,
   "max_actions_per_tick": 8,
   "construction_priorities": [
+    "main-habitat",
+    "main-research-lab",
+    "main-mining-center",
+    "main-light-factory",
     "main-shipyard",
-    "main-heavy-factory",
-    "main-medium-factory",
-    "main-eonium-refinery"
+    "main-medium-factory"
   ],
   "research_priorities": [
-    "main-heavy-ships",
-    "main-hyperspace-travel",
-    "main-waves"
+    "main-ship-technology",
+    "main-constructions",
+    "main-hulls",
+    "main-asteroid-mining",
+    "main-core-mining",
+    "main-deep-core-mining"
   ],
   "queued_actions": [],
   "scheduled_tasks": []

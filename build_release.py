@@ -282,6 +282,7 @@ def build_zip():
         "setup_env.py",
         "setup.py",
         "peg_gui.py",
+        "peg_formula.py",
         "peg_calc.py",
         "peg_bot.py",
         "peg_tool.py",

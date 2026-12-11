@@ -24,6 +24,21 @@ if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
 
 from peg_client import PegasusMCPClient, PegasusMCPError
 
+
+def _resolve_launch_target(client: PegasusMCPClient, tool_name: str, args: Dict[str, Any], log_msg) -> Dict[str, Any]:
+    """Resolve X:Y:Z coordinates in launch_fleet/launch_fleet_preview args to a planet ID."""
+    if tool_name not in ("launch_fleet", "launch_fleet_preview") or not isinstance(args, dict):
+        return args
+    raw_target = args.get("targetPlanetId")
+    if not raw_target:
+        return args
+    resolved_id, planet = client.resolve_planet_id(str(raw_target))
+    updated = dict(args)
+    updated["targetPlanetId"] = resolved_id
+    if planet and resolved_id != str(raw_target).strip():
+        log_msg(f"🧭 Resolved target '{raw_target}' -> {planet.get('name', 'Planet')} ({resolved_id})")
+    return updated
+
 BASE_DIR = Path(__file__).parent.resolve()
 DEFAULT_CONFIG_PATH = BASE_DIR / "bot_config.json"
 DEFAULT_STRATEGY_PATH = BASE_DIR / "bot_strategy.py"
@@ -272,11 +287,16 @@ class PegasusBot:
                 log_msg(f"🎯 Executing specific queued order: {tool_name} with args {args}")
                 if not dry:
                     try:
-                        res = self.client.call_tool(tool_name, args)
+                        call_args = _resolve_launch_target(self.client, tool_name, args, log_msg)
+                        res = self.client.call_tool(tool_name, call_args)
                         self.actions_this_tick += 1
-                        act_msg = f"Executed queued order: {tool_name}"
-                        actions_log.append(act_msg)
-                        log_msg(f"✅ {tool_name} completed: {res}")
+                        if isinstance(res, dict) and (res.get("success") is False or res.get("isError")):
+                            err_txt = res.get("error") or res.get("message") or str(res)
+                            log_msg(f"❌ {tool_name} failed: {err_txt}")
+                        else:
+                            act_msg = f"Executed queued order: {tool_name}"
+                            actions_log.append(act_msg)
+                            log_msg(f"✅ {tool_name} completed: {res}")
                     except Exception as err:
                         log_msg(f"❌ {tool_name} execution error: {err}")
                 else:
@@ -327,14 +347,22 @@ class PegasusBot:
                     log_msg(f"⏰ [Scheduled Task '{task.get('id', tool_name)}'] Due on Tick {tick_num}: Executing {tool_name} (args: {args})")
                     if not dry:
                         try:
-                            res = self.client.call_tool(tool_name, args)
+                            call_args = _resolve_launch_target(self.client, tool_name, args, log_msg)
+                            res = self.client.call_tool(tool_name, call_args)
                             self.actions_this_tick += 1
-                            act_msg = f"Scheduled task: {tool_name}"
-                            actions_log.append(act_msg)
-                            task["last_executed_tick"] = tick_num
-                            task["last_result"] = "Success"
-                            tasks_modified = True
-                            log_msg(f"✅ Scheduled {tool_name} finished: {res}")
+                            if isinstance(res, dict) and (res.get("success") is False or res.get("isError")):
+                                err_txt = res.get("error") or res.get("message") or str(res)
+                                task["last_executed_tick"] = tick_num
+                                task["last_result"] = f"Error: {err_txt}"
+                                tasks_modified = True
+                                log_msg(f"❌ Scheduled {tool_name} failed: {err_txt}")
+                            else:
+                                act_msg = f"Scheduled task: {tool_name}"
+                                actions_log.append(act_msg)
+                                task["last_executed_tick"] = tick_num
+                                task["last_result"] = "Success"
+                                tasks_modified = True
+                                log_msg(f"✅ Scheduled {tool_name} finished: {res}")
                             if sched_type == "specific_tick":
                                 task["enabled"] = False
                         except Exception as err:

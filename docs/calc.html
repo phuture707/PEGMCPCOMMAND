@@ -1114,6 +1114,8 @@ const SHIP_DEFINITIONS = {
     "init": 8,
     "empDamage": 0,
     "empResistance": 30,
+    "subversionDamage": 0,
+    "subversionResistance": 30,
     "cloak": false,
     "nonCombat": false,
     "resourceCapacity": 0,
@@ -1129,8 +1131,6 @@ const SHIP_DEFINITIONS = {
     },
     "speed": 10,
     "eta": 8,
-    "fuelCapacity": 250,
-    "fuelConsumptionRate": 5,
     "description": "Ultra-fast strike fighter built for first blood"
   },
   "main-ashkari-juggernaut": {
@@ -1145,6 +1145,8 @@ const SHIP_DEFINITIONS = {
     "init": 6,
     "empDamage": 0,
     "empResistance": 94,
+    "subversionDamage": 0,
+    "subversionResistance": 94,
     "cloak": false,
     "nonCombat": false,
     "resourceCapacity": 0,
@@ -1160,8 +1162,6 @@ const SHIP_DEFINITIONS = {
     },
     "speed": 8,
     "eta": 10,
-    "fuelCapacity": 3500,
-    "fuelConsumptionRate": 34,
     "description": "Overwhelming heavy raider built to crack battle lines"
   },
   "main-ashkari-marauder": {
@@ -1176,6 +1176,8 @@ const SHIP_DEFINITIONS = {
     "init": 7,
     "empDamage": 0,
     "empResistance": 88,
+    "subversionDamage": 0,
+    "subversionResistance": 88,
     "cloak": false,
     "nonCombat": false,
     "resourceCapacity": 0,
@@ -1191,8 +1193,6 @@ const SHIP_DEFINITIONS = {
     },
     "speed": 9,
     "eta": 9,
-    "fuelCapacity": 1150,
-    "fuelConsumptionRate": 18,
     "description": "Brutal cruiser designed for shock assaults"
   },
   "main-ashkari-oblivion": {
@@ -1207,6 +1207,8 @@ const SHIP_DEFINITIONS = {
     "init": 24,
     "empDamage": 0,
     "empResistance": 96,
+    "subversionDamage": 0,
+    "subversionResistance": 96,
     "cloak": true,
     "nonCombat": false,
     "resourceCapacity": 0,
@@ -1214,7 +1216,10 @@ const SHIP_DEFINITIONS = {
     "targetClass1": "",
     "targetClass2": "",
     "targetClass3": "",
-    "capitalAbility": null,
+    "capitalAbility": {
+      "damageReflectPercent": 15,
+      "type": "siege_barrier"
+    },
     "cost": {
       "metal": 450,
       "crystal": 580,
@@ -1222,9 +1227,7 @@ const SHIP_DEFINITIONS = {
     },
     "speed": 7,
     "eta": 10,
-    "fuelCapacity": 8500,
-    "fuelConsumptionRate": 68,
-    "description": "Ashkari siege capital ship — immune to EMP and reflects damage back at attackers"
+    "description": "Ashkari siege capital ship \u2014 immune to EMP and reflects damage back at attackers"
   },
   "main-ashkari-plunder-barge": {
     "id": "main-ashkari-plunder-barge",
@@ -1238,9 +1241,11 @@ const SHIP_DEFINITIONS = {
     "init": 35,
     "empDamage": 0,
     "empResistance": 80,
+    "subversionDamage": 0,
+    "subversionResistance": 80,
     "cloak": false,
     "nonCombat": true,
-    "resourceCapacity": 0,
+    "resourceCapacity": 50000,
     "asteroidCapacity": 0,
     "targetClass1": "RESOURCES",
     "targetClass2": "",
@@ -1253,8 +1258,6 @@ const SHIP_DEFINITIONS = {
     },
     "speed": 9,
     "eta": 9,
-    "fuelCapacity": 4000,
-    "fuelConsumptionRate": 20,
     "description": "Mid-range Ashkari pillaging vessel for sustained resource raids"
   },
   "main-ashkari-ravager": {
@@ -1269,6 +1272,8 @@ const SHIP_DEFINITIONS = {
     "init": 8,
     "empDamage": 0,
     "empResistance": 87,
+    "subversionDamage": 0,
+    "subversionResistance": 87,
     "cloak": false,
     "nonCombat": false,
     "resourceCapacity": 0,
@@ -1284,8 +1289,6 @@ const SHIP_DEFINITIONS = {
     },
     "speed": 9,
     "eta": 9,
-    "fuelCapacity": 1100,
-    "fuelConsumptionRate": 17,
     "description": "Fast-attack warship with devastating broadsides"
   },
   "main-ashkari-reaper": {
@@ -1300,6 +1303,8 @@ const SHIP_DEFINITIONS = {
     "init": 6,
     "empDamage": 0,
     "empResistance": 94,
+    "subversionDamage": 0,
+    "subversionResistance": 94,
     "cloak": false,
     "nonCombat": false,
     "resourceCapacity": 0,
@@ -1315,8 +1320,6 @@ const SHIP_DEFINITIONS = {
     },
     "speed": 8,
     "eta": 10,
-    "fuelCapacity": 3300,
-    "fuelConsumptionRate": 32,
     "description": "Fearsome destroyer that leaves no survivors"
   },
   "main-ashkari-roid-extractor": {
@@ -1331,6 +1334,8 @@ const SHIP_DEFINITIONS = {
     "init": 30,
     "empDamage": 0,
     "empResistance": 92,
+    "subversionDamage": 0,
+    "subversionResistance": 92,
     "cloak": false,
     "nonCombat": true,
     "resourceCapacity": 0,
@@ -1346,8 +1351,6 @@ const SHIP_DEFINITIONS = {
     },
     "speed": 8,
     "eta": 10,
-    "fuelCapacity": 6500,
-    "fuelConsumptionRate": 36,
     "description": "Heavy Ashkari mining platform for deep-core asteroid extraction"
   },
   "main-ashkari-roid-runner": {
@@ -1362,6 +1365,8 @@ const SHIP_DEFINITIONS = {
     "init": 30,
     "empDamage": 0,
     "empResistance": 85,
+    "subversionDamage": 0,
+    "subversionResistance": 85,
     "cloak": false,
     "nonCombat": true,
     "resourceCapacity": 0,
@@ -1377,8 +1382,6 @@ const SHIP_DEFINITIONS = {
     },
     "speed": 9,
     "eta": 9,
-    "fuelCapacity": 5000,
-    "fuelConsumptionRate": 26,
     "description": "Aggressive Ashkari mining vessel that rips asteroids from orbit"
   },
   "main-ashkari-talon": {
@@ -1393,6 +1396,8 @@ const SHIP_DEFINITIONS = {
     "init": 7,
     "empDamage": 0,
     "empResistance": 55,
+    "subversionDamage": 0,
+    "subversionResistance": 55,
     "cloak": false,
     "nonCombat": false,
     "resourceCapacity": 0,
@@ -1408,8 +1413,6 @@ const SHIP_DEFINITIONS = {
     },
     "speed": 10,
     "eta": 8,
-    "fuelCapacity": 300,
-    "fuelConsumptionRate": 6,
     "description": "Aggressive interceptor with overcharged weapons"
   },
   "main-ashkari-viper": {
@@ -1424,6 +1427,8 @@ const SHIP_DEFINITIONS = {
     "init": 6,
     "empDamage": 0,
     "empResistance": 86,
+    "subversionDamage": 0,
+    "subversionResistance": 86,
     "cloak": false,
     "nonCombat": false,
     "resourceCapacity": 0,
@@ -1439,8 +1444,6 @@ const SHIP_DEFINITIONS = {
     },
     "speed": 9,
     "eta": 9,
-    "fuelCapacity": 950,
-    "fuelConsumptionRate": 15,
     "description": "Deadly raider with armor-piercing ordnance"
   },
   "main-synthara-arc": {
@@ -1455,6 +1458,8 @@ const SHIP_DEFINITIONS = {
     "init": 2,
     "empDamage": 6,
     "empResistance": 55,
+    "subversionDamage": 0,
+    "subversionResistance": 55,
     "cloak": false,
     "nonCombat": false,
     "resourceCapacity": 0,
@@ -1470,8 +1475,6 @@ const SHIP_DEFINITIONS = {
     },
     "speed": 10,
     "eta": 8,
-    "fuelCapacity": 310,
-    "fuelConsumptionRate": 6,
     "description": "EMP-hardened light fighter with regenerative plating"
   },
   "main-synthara-crystal-borer": {
@@ -1486,6 +1489,8 @@ const SHIP_DEFINITIONS = {
     "init": 5,
     "empDamage": 15,
     "empResistance": 15,
+    "subversionDamage": 0,
+    "subversionResistance": 15,
     "cloak": true,
     "nonCombat": false,
     "resourceCapacity": 0,
@@ -1493,7 +1498,10 @@ const SHIP_DEFINITIONS = {
     "targetClass1": "",
     "targetClass2": "",
     "targetClass3": "",
-    "capitalAbility": null,
+    "capitalAbility": {
+      "fleetEmpChanceMultiplier": 0.3,
+      "type": "disruption_field"
+    },
     "cost": {
       "metal": 450,
       "crystal": 450,
@@ -1501,9 +1509,7 @@ const SHIP_DEFINITIONS = {
     },
     "speed": 7,
     "eta": 10,
-    "fuelCapacity": 8800,
-    "fuelConsumptionRate": 66,
-    "description": "Synthara research capital ship — emits a disruption field that attempts to EMP all enemy groups"
+    "description": "Synthara research capital ship \u2014 emits a disruption field that attempts to EMP all enemy groups"
   },
   "main-synthara-lattice": {
     "id": "main-synthara-lattice",
@@ -1517,6 +1523,8 @@ const SHIP_DEFINITIONS = {
     "init": 2,
     "empDamage": 6,
     "empResistance": 57,
+    "subversionDamage": 0,
+    "subversionResistance": 57,
     "cloak": false,
     "nonCombat": false,
     "resourceCapacity": 0,
@@ -1532,9 +1540,7 @@ const SHIP_DEFINITIONS = {
     },
     "speed": 10,
     "eta": 8,
-    "fuelCapacity": 400,
-    "fuelConsumptionRate": 8,
-    "description": "Light EMP skirmisher — networked disruptors that lock down enemy groups"
+    "description": "Light EMP skirmisher \u2014 networked disruptors that lock down enemy groups"
   },
   "main-synthara-mobster": {
     "id": "main-synthara-mobster",
@@ -1548,9 +1554,11 @@ const SHIP_DEFINITIONS = {
     "init": 35,
     "empDamage": 0,
     "empResistance": 88,
+    "subversionDamage": 0,
+    "subversionResistance": 88,
     "cloak": false,
     "nonCombat": true,
-    "resourceCapacity": 0,
+    "resourceCapacity": 100000,
     "asteroidCapacity": 0,
     "targetClass1": "RESOURCES",
     "targetClass2": "",
@@ -1563,8 +1571,6 @@ const SHIP_DEFINITIONS = {
     },
     "speed": 8,
     "eta": 10,
-    "fuelCapacity": 7000,
-    "fuelConsumptionRate": 44,
     "description": "Reality-bending Synthara heavy resource transport for massive raids"
   },
   "main-synthara-monolith": {
@@ -1579,6 +1585,8 @@ const SHIP_DEFINITIONS = {
     "init": 1,
     "empDamage": 10,
     "empResistance": 80,
+    "subversionDamage": 0,
+    "subversionResistance": 80,
     "cloak": false,
     "nonCombat": false,
     "resourceCapacity": 0,
@@ -1594,8 +1602,6 @@ const SHIP_DEFINITIONS = {
     },
     "speed": 9,
     "eta": 9,
-    "fuelCapacity": 1400,
-    "fuelConsumptionRate": 20,
     "description": "Crystalline medium EMP frigate with near-impervious shielding"
   },
   "main-synthara-nexus": {
@@ -1610,6 +1616,8 @@ const SHIP_DEFINITIONS = {
     "init": 2,
     "empDamage": 7,
     "empResistance": 57,
+    "subversionDamage": 0,
+    "subversionResistance": 57,
     "cloak": false,
     "nonCombat": false,
     "resourceCapacity": 0,
@@ -1625,8 +1633,6 @@ const SHIP_DEFINITIONS = {
     },
     "speed": 10,
     "eta": 8,
-    "fuelCapacity": 350,
-    "fuelConsumptionRate": 7,
     "description": "Networked light drone with coordinated EMP targeting and heavy plating"
   },
   "main-synthara-obelisk": {
@@ -1641,6 +1647,8 @@ const SHIP_DEFINITIONS = {
     "init": 2,
     "empDamage": 20,
     "empResistance": 92,
+    "subversionDamage": 0,
+    "subversionResistance": 92,
     "cloak": false,
     "nonCombat": false,
     "resourceCapacity": 0,
@@ -1656,8 +1664,6 @@ const SHIP_DEFINITIONS = {
     },
     "speed": 8,
     "eta": 10,
-    "fuelCapacity": 4500,
-    "fuelConsumptionRate": 38,
     "description": "Ancient-tech heavy EMP dreadnought with adaptive shielding"
   },
   "main-synthara-pulse": {
@@ -1672,6 +1678,8 @@ const SHIP_DEFINITIONS = {
     "init": 1,
     "empDamage": 4,
     "empResistance": 39,
+    "subversionDamage": 0,
+    "subversionResistance": 39,
     "cloak": false,
     "nonCombat": false,
     "resourceCapacity": 0,
@@ -1687,8 +1695,6 @@ const SHIP_DEFINITIONS = {
     },
     "speed": 10,
     "eta": 8,
-    "fuelCapacity": 260,
-    "fuelConsumptionRate": 5,
     "description": "Energy-shielded light skirmisher with an EMP disruption field"
   },
   "main-synthara-roid-courier": {
@@ -1703,6 +1709,8 @@ const SHIP_DEFINITIONS = {
     "init": 30,
     "empDamage": 0,
     "empResistance": 90,
+    "subversionDamage": 0,
+    "subversionResistance": 90,
     "cloak": false,
     "nonCombat": true,
     "resourceCapacity": 0,
@@ -1718,8 +1726,6 @@ const SHIP_DEFINITIONS = {
     },
     "speed": 8,
     "eta": 10,
-    "fuelCapacity": 6500,
-    "fuelConsumptionRate": 36,
     "description": "Crystalline Synthara heavy mining transport with near-impervious shielding"
   },
   "main-synthara-roid-transporter": {
@@ -1734,6 +1740,8 @@ const SHIP_DEFINITIONS = {
     "init": 30,
     "empDamage": 0,
     "empResistance": 53,
+    "subversionDamage": 0,
+    "subversionResistance": 53,
     "cloak": false,
     "nonCombat": true,
     "resourceCapacity": 0,
@@ -1749,8 +1757,6 @@ const SHIP_DEFINITIONS = {
     },
     "speed": 10,
     "eta": 8,
-    "fuelCapacity": 3000,
-    "fuelConsumptionRate": 14,
     "description": "Energy-shielded Synthara light mining transport for precision extraction"
   },
   "main-synthara-singularity": {
@@ -1765,6 +1771,8 @@ const SHIP_DEFINITIONS = {
     "init": 1,
     "empDamage": 19,
     "empResistance": 92,
+    "subversionDamage": 0,
+    "subversionResistance": 92,
     "cloak": false,
     "nonCombat": false,
     "resourceCapacity": 0,
@@ -1780,8 +1788,6 @@ const SHIP_DEFINITIONS = {
     },
     "speed": 8,
     "eta": 10,
-    "fuelCapacity": 5800,
-    "fuelConsumptionRate": 46,
     "description": "Reality-bending heavy EMP carrier that warps disruption fields around it"
   },
   "main-vanguard-centurion": {
@@ -1796,6 +1802,8 @@ const SHIP_DEFINITIONS = {
     "init": 10,
     "empDamage": 0,
     "empResistance": 35,
+    "subversionDamage": 0,
+    "subversionResistance": 35,
     "cloak": false,
     "nonCombat": false,
     "resourceCapacity": 0,
@@ -1811,8 +1819,6 @@ const SHIP_DEFINITIONS = {
     },
     "speed": 10,
     "eta": 8,
-    "fuelCapacity": 300,
-    "fuelConsumptionRate": 6,
     "description": "Balanced light cruiser with reliable kinetic guns"
   },
   "main-vanguard-colossus": {
@@ -1827,6 +1833,8 @@ const SHIP_DEFINITIONS = {
     "init": 3,
     "empDamage": 15,
     "empResistance": 90,
+    "subversionDamage": 0,
+    "subversionResistance": 90,
     "cloak": false,
     "nonCombat": false,
     "resourceCapacity": 0,
@@ -1842,9 +1850,7 @@ const SHIP_DEFINITIONS = {
     },
     "speed": 9,
     "eta": 9,
-    "fuelCapacity": 1200,
-    "fuelConsumptionRate": 18,
-    "description": "Medium EMP platform — disables enemy groups with disruption pulses"
+    "description": "Medium EMP platform \u2014 disables enemy groups with disruption pulses"
   },
   "main-vanguard-core-driller": {
     "id": "main-vanguard-core-driller",
@@ -1858,6 +1864,8 @@ const SHIP_DEFINITIONS = {
     "init": 0,
     "empDamage": 0,
     "empResistance": 15,
+    "subversionDamage": 0,
+    "subversionResistance": 15,
     "cloak": true,
     "nonCombat": false,
     "resourceCapacity": 0,
@@ -1865,7 +1873,11 @@ const SHIP_DEFINITIONS = {
     "targetClass1": "",
     "targetClass2": "",
     "targetClass3": "",
-    "capitalAbility": null,
+    "capitalAbility": {
+      "maxAbsorptionPercent": 10,
+      "shieldAbsorptionPercent": 1,
+      "type": "shield_aura"
+    },
     "cost": {
       "metal": 1500,
       "crystal": 1500,
@@ -1873,9 +1885,7 @@ const SHIP_DEFINITIONS = {
     },
     "speed": 7,
     "eta": 8,
-    "fuelCapacity": 9000,
-    "fuelConsumptionRate": 70,
-    "description": "Vanguard command capital ship — projects a shield aura that absorbs damage for the entire fleet"
+    "description": "Vanguard command capital ship \u2014 projects a shield aura that absorbs damage for the entire fleet"
   },
   "main-vanguard-guardian": {
     "id": "main-vanguard-guardian",
@@ -1889,6 +1899,8 @@ const SHIP_DEFINITIONS = {
     "init": 11,
     "empDamage": 0,
     "empResistance": 65,
+    "subversionDamage": 0,
+    "subversionResistance": 65,
     "cloak": false,
     "nonCombat": false,
     "resourceCapacity": 0,
@@ -1904,8 +1916,6 @@ const SHIP_DEFINITIONS = {
     },
     "speed": 10,
     "eta": 8,
-    "fuelCapacity": 350,
-    "fuelConsumptionRate": 7,
     "description": "Armored escort built to absorb punishment and hold the line"
   },
   "main-vanguard-imperator": {
@@ -1920,6 +1930,8 @@ const SHIP_DEFINITIONS = {
     "init": 5,
     "empDamage": 25,
     "empResistance": 88,
+    "subversionDamage": 0,
+    "subversionResistance": 88,
     "cloak": false,
     "nonCombat": false,
     "resourceCapacity": 0,
@@ -1935,9 +1947,7 @@ const SHIP_DEFINITIONS = {
     },
     "speed": 8,
     "eta": 10,
-    "fuelCapacity": 5500,
-    "fuelConsumptionRate": 48,
-    "description": "Vanguard heavy EMP battleship — overwhelming disruption output"
+    "description": "Vanguard heavy EMP battleship \u2014 overwhelming disruption output"
   },
   "main-vanguard-ironclad-freighter": {
     "id": "main-vanguard-ironclad-freighter",
@@ -1951,6 +1961,8 @@ const SHIP_DEFINITIONS = {
     "init": 30,
     "empDamage": 0,
     "empResistance": 85,
+    "subversionDamage": 0,
+    "subversionResistance": 85,
     "cloak": false,
     "nonCombat": true,
     "resourceCapacity": 0,
@@ -1966,8 +1978,6 @@ const SHIP_DEFINITIONS = {
     },
     "speed": 9,
     "eta": 9,
-    "fuelCapacity": 5500,
-    "fuelConsumptionRate": 30,
     "description": "Heavily plated Vanguard mining hauler for deep-space extraction runs"
   },
   "main-vanguard-ore-extractor": {
@@ -1982,6 +1992,8 @@ const SHIP_DEFINITIONS = {
     "init": 30,
     "empDamage": 0,
     "empResistance": 33,
+    "subversionDamage": 0,
+    "subversionResistance": 33,
     "cloak": false,
     "nonCombat": true,
     "resourceCapacity": 0,
@@ -1997,8 +2009,6 @@ const SHIP_DEFINITIONS = {
     },
     "speed": 10,
     "eta": 8,
-    "fuelCapacity": 5000,
-    "fuelConsumptionRate": 26,
     "description": "Sturdy Vanguard mining barge with reinforced drill arrays"
   },
   "main-vanguard-picket": {
@@ -2013,6 +2023,8 @@ const SHIP_DEFINITIONS = {
     "init": 9,
     "empDamage": 0,
     "empResistance": 35,
+    "subversionDamage": 0,
+    "subversionResistance": 35,
     "cloak": false,
     "nonCombat": false,
     "resourceCapacity": 0,
@@ -2028,9 +2040,7 @@ const SHIP_DEFINITIONS = {
     },
     "speed": 10,
     "eta": 8,
-    "fuelCapacity": 270,
-    "fuelConsumptionRate": 5,
-    "description": "Light escort screen — holds the line until the heavies arrive"
+    "description": "Light escort screen \u2014 holds the line until the heavies arrive"
   },
   "main-vanguard-sentinel": {
     "id": "main-vanguard-sentinel",
@@ -2044,6 +2054,8 @@ const SHIP_DEFINITIONS = {
     "init": 12,
     "empDamage": 0,
     "empResistance": 88,
+    "subversionDamage": 0,
+    "subversionResistance": 88,
     "cloak": false,
     "nonCombat": false,
     "resourceCapacity": 0,
@@ -2059,8 +2071,6 @@ const SHIP_DEFINITIONS = {
     },
     "speed": 9,
     "eta": 9,
-    "fuelCapacity": 900,
-    "fuelConsumptionRate": 14,
     "description": "Adaptive medium destroyer with balanced multi-role firepower"
   },
   "main-vanguard-sovereign": {
@@ -2075,6 +2085,8 @@ const SHIP_DEFINITIONS = {
     "init": 4,
     "empDamage": 20,
     "empResistance": 83,
+    "subversionDamage": 0,
+    "subversionResistance": 83,
     "cloak": false,
     "nonCombat": false,
     "resourceCapacity": 0,
@@ -2090,9 +2102,38 @@ const SHIP_DEFINITIONS = {
     },
     "speed": 8,
     "eta": 10,
-    "fuelCapacity": 4200,
-    "fuelConsumptionRate": 40,
     "description": "Heavy EMP cruiser that shuts down enemy frigates and battleships"
+  },
+  "main-vanguard-subverter": {
+    "id": "main-vanguard-subverter",
+    "name": "Subverter",
+    "faction": "VANGUARD",
+    "category": "CRUISER",
+    "shipClass": "HEAVY",
+    "armor": 70,
+    "damage": 0,
+    "gun": 1,
+    "init": 15,
+    "empDamage": 0,
+    "empResistance": 80,
+    "subversionDamage": 40,
+    "subversionResistance": 90,
+    "cloak": false,
+    "nonCombat": false,
+    "resourceCapacity": 0,
+    "asteroidCapacity": 0,
+    "targetClass1": "DESTROYER",
+    "targetClass2": "CRUISER",
+    "targetClass3": "",
+    "capitalAbility": null,
+    "cost": {
+      "metal": 520,
+      "crystal": 560,
+      "eonium": 560
+    },
+    "speed": 8,
+    "eta": 10,
+    "description": "Vanguard infiltration cruiser \u2014 boards and seizes enemy warships mid-battle instead of destroying them"
   },
   "main-vanguard-supply-runner": {
     "id": "main-vanguard-supply-runner",
@@ -2106,9 +2147,11 @@ const SHIP_DEFINITIONS = {
     "init": 35,
     "empDamage": 0,
     "empResistance": 85,
+    "subversionDamage": 0,
+    "subversionResistance": 85,
     "cloak": false,
     "nonCombat": true,
-    "resourceCapacity": 0,
+    "resourceCapacity": 50000,
     "asteroidCapacity": 0,
     "targetClass1": "RESOURCES",
     "targetClass2": "",
@@ -2121,8 +2164,6 @@ const SHIP_DEFINITIONS = {
     },
     "speed": 9,
     "eta": 9,
-    "fuelCapacity": 4000,
-    "fuelConsumptionRate": 20,
     "description": "Armored Vanguard transport built for sustained supply runs"
   },
   "main-vanguard-titan": {
@@ -2137,6 +2178,8 @@ const SHIP_DEFINITIONS = {
     "init": 12,
     "empDamage": 0,
     "empResistance": 90,
+    "subversionDamage": 0,
+    "subversionResistance": 90,
     "cloak": false,
     "nonCombat": false,
     "resourceCapacity": 0,
@@ -2152,8 +2195,6 @@ const SHIP_DEFINITIONS = {
     },
     "speed": 9,
     "eta": 9,
-    "fuelCapacity": 1050,
-    "fuelConsumptionRate": 16,
     "description": "Versatile medium battleship with steady guns"
   }
 };
@@ -2331,55 +2372,56 @@ const COMPACT_SHIP_KEYS = [
   "main-ashkari-fang", "main-ashkari-juggernaut", "main-ashkari-marauder",
   "main-ashkari-oblivion", "main-ashkari-plunder-barge", "main-ashkari-ravager",
   "main-ashkari-reaper", "main-ashkari-roid-extractor", "main-ashkari-roid-runner",
-  "main-ashkari-talon", "main-ashkari-viper",
-  "main-synthara-arc", "main-synthara-crystal-borer", "main-synthara-lattice",
-  "main-synthara-mobster", "main-synthara-monolith", "main-synthara-nexus",
-  "main-synthara-obelisk", "main-synthara-pulse", "main-synthara-roid-courier",
-  "main-synthara-roid-transporter", "main-synthara-singularity",
-  "main-vanguard-centurion", "main-vanguard-colossus", "main-vanguard-core-driller",
-  "main-vanguard-guardian", "main-vanguard-imperator", "main-vanguard-ironclad-freighter",
-  "main-vanguard-ore-extractor", "main-vanguard-picket", "main-vanguard-sentinel",
-  "main-vanguard-sovereign", "main-vanguard-supply-runner", "main-vanguard-titan"
+  "main-ashkari-talon", "main-ashkari-viper", "main-synthara-arc",
+  "main-synthara-crystal-borer", "main-synthara-lattice", "main-synthara-mobster",
+  "main-synthara-monolith", "main-synthara-nexus", "main-synthara-obelisk",
+  "main-synthara-pulse", "main-synthara-roid-courier", "main-synthara-roid-transporter",
+  "main-synthara-singularity", "main-vanguard-centurion", "main-vanguard-colossus",
+  "main-vanguard-core-driller", "main-vanguard-guardian", "main-vanguard-imperator",
+  "main-vanguard-ironclad-freighter", "main-vanguard-ore-extractor", "main-vanguard-picket",
+  "main-vanguard-sentinel", "main-vanguard-sovereign", "main-vanguard-subverter",
+  "main-vanguard-supply-runner", "main-vanguard-titan"
 ];
 
 const COMPACT_SHIP_MAP = {};
 COMPACT_SHIP_KEYS.forEach((k, i) => { COMPACT_SHIP_MAP[k] = i; });
 
 const SHIP_NAME_TO_KEY = {
-  "fang": "main-ashkari-fang",
-  "juggernaut": "main-ashkari-juggernaut",
-  "marauder": "main-ashkari-marauder",
-  "oblivion": "main-ashkari-oblivion",
-  "plunder barge": "main-ashkari-plunder-barge",
-  "ravager": "main-ashkari-ravager",
-  "reaper": "main-ashkari-reaper",
-  "roid extractor": "main-ashkari-roid-extractor",
-  "roid runner": "main-ashkari-roid-runner",
-  "talon": "main-ashkari-talon",
-  "viper": "main-ashkari-viper",
   "arc": "main-synthara-arc",
+  "centurion": "main-vanguard-centurion",
+  "colossus": "main-vanguard-colossus",
+  "core driller": "main-vanguard-core-driller",
   "crystal borer": "main-synthara-crystal-borer",
+  "fang": "main-ashkari-fang",
+  "guardian": "main-vanguard-guardian",
+  "imperator": "main-vanguard-imperator",
+  "ironclad freighter": "main-vanguard-ironclad-freighter",
+  "juggernaut": "main-ashkari-juggernaut",
   "lattice": "main-synthara-lattice",
+  "marauder": "main-ashkari-marauder",
   "mobster": "main-synthara-mobster",
   "monolith": "main-synthara-monolith",
   "nexus": "main-synthara-nexus",
   "obelisk": "main-synthara-obelisk",
-  "pulse": "main-synthara-pulse",
-  "roid courier": "main-synthara-roid-courier",
-  "roid transporter": "main-synthara-roid-transporter",
-  "singularity": "main-synthara-singularity",
-  "centurion": "main-vanguard-centurion",
-  "colossus": "main-vanguard-colossus",
-  "core driller": "main-vanguard-core-driller",
-  "guardian": "main-vanguard-guardian",
-  "imperator": "main-vanguard-imperator",
-  "ironclad freighter": "main-vanguard-ironclad-freighter",
+  "oblivion": "main-ashkari-oblivion",
   "ore extractor": "main-vanguard-ore-extractor",
   "picket": "main-vanguard-picket",
+  "plunder barge": "main-ashkari-plunder-barge",
+  "pulse": "main-synthara-pulse",
+  "ravager": "main-ashkari-ravager",
+  "reaper": "main-ashkari-reaper",
+  "roid courier": "main-synthara-roid-courier",
+  "roid extractor": "main-ashkari-roid-extractor",
+  "roid runner": "main-ashkari-roid-runner",
+  "roid transporter": "main-synthara-roid-transporter",
   "sentinel": "main-vanguard-sentinel",
+  "singularity": "main-synthara-singularity",
   "sovereign": "main-vanguard-sovereign",
+  "subverter": "main-vanguard-subverter",
   "supply runner": "main-vanguard-supply-runner",
-  "titan": "main-vanguard-titan"
+  "talon": "main-ashkari-talon",
+  "titan": "main-vanguard-titan",
+  "viper": "main-ashkari-viper"
 };
 
 function resolveShipName(str) {
@@ -3490,6 +3532,129 @@ function matchesTargetClass(e, targetClass) {
   return false;
 }
 
+function resolveFormulaRound(atkGroups, defGroups, roundEvents, shield) {
+  const EFF = [1, 0.7, 0.5];
+  const listed = (g) => [g.targetClass1, g.targetClass2, g.targetClass3].filter(Boolean).map(s => s.toUpperCase());
+  const active = (g) => Math.max(0, g.count - Math.min(g.empDisabled || 0, g.count));
+  const isTurret = (g) => !!g.isPds;
+  const gunScale = (g) => {
+    if (!isTurret(g) || !(g.armor > 0)) return 1;
+    return Math.max(0, Math.min(1, (g.currentHp ?? g.armor) / g.armor));
+  };
+  const canSteal = (g) => !g.nonCombat && !g.isPds && (g.shipClass || '').toUpperCase() !== 'SPECIAL' && (g.shipClass || '').toUpperCase() !== 'PDS';
+  const shipTarget = (e, token, snap) => matchesTargetClass(e, token) && !isTurret(e) && snap.get(e) > 0;
+  const inits = [...new Set([...atkGroups, ...defGroups].map(g => g.init || 0))].sort((a, b) => a - b);
+  for (const init of inits) {
+    const snap = new Map();
+    [...atkGroups, ...defGroups].forEach(g => snap.set(g, g.count));
+    const buckets = new Map();
+    const addShot = (shooter, enemies, hittingDef) => {
+      const n = active(shooter);
+      if ((shooter.init || 0) !== init || n <= 0) return;
+      const scale = gunScale(shooter);
+      const targets = listed(shooter);
+      if (!targets.length && shooter.empDamage > 0) {
+        const key = hittingDef + '|*';
+        const b = buckets.get(key) || [0, 0, 0];
+        b[1] += n * shooter.empDamage * scale;
+        buckets.set(key, b);
+        roundEvents.push(`${shooter.name} disruption field, ${n.toLocaleString()} ships`);
+        return;
+      }
+      let chosen = null;
+      targets.forEach((token, index) => {
+        if (chosen) return;
+        if (enemies.some(e => shipTarget(e, token, snap))) chosen = [index, token];
+      });
+      if (!chosen) {
+        const turrets = hittingDef === 'def' ? enemies.filter(e => isTurret(e) && snap.get(e) > 0) : [];
+        if (turrets.length) {
+          const key = 'def|TURRET';
+          const b = buckets.get(key) || [0, 0, 0];
+          b[0] += n * (shooter.damage || 0) * scale;
+          b[1] += n * (shooter.empDamage || 0) * scale;
+          buckets.set(key, b);
+          roundEvents.push(`${shooter.name} x${n.toLocaleString()} -> turrets at 100%`);
+        } else {
+          roundEvents.push(`${shooter.name} x${n.toLocaleString()} holds fire`);
+        }
+        return;
+      }
+      const eff = EFF[chosen[0]] || 0.5;
+      const key = hittingDef + '|' + chosen[1];
+      const b = buckets.get(key) || [0, 0, 0];
+      b[0] += n * (shooter.damage || 0) * scale * eff;
+      b[1] += n * (shooter.empDamage || 0) * scale * eff;
+      b[2] += n * (shooter.subversionDamage || 0) * scale * eff;
+      buckets.set(key, b);
+      roundEvents.push(`${shooter.name} x${n.toLocaleString()} -> ${chosen[1]} at ${Math.round(eff * 100)}%`);
+    };
+    atkGroups.forEach(g => addShot(g, defGroups, 'def'));
+    defGroups.forEach(g => addShot(g, atkGroups, 'atk'));
+    if (shield && shield.hp > 0 && shield.pct > 0) {
+      let total = 0;
+      const keys = [];
+      buckets.forEach((b, key) => {
+        if (key.startsWith('def|') && b[0] > 0) { total += b[0]; keys.push(key); }
+      });
+      if (total > 0) {
+        const absorbed = Math.min(shield.hp, total * shield.pct);
+        shield.hp -= absorbed;
+        const keep = (total - absorbed) / total;
+        keys.forEach(key => { buckets.get(key)[0] *= keep; });
+        roundEvents.push(`Shield absorbed ${Math.floor(absorbed).toLocaleString()} damage, ${Math.floor(shield.hp).toLocaleString()} HP left`);
+      }
+    }
+    buckets.forEach((b, key) => {
+      const [side, token] = key.split('|');
+      const enemies = side === 'def' ? defGroups : atkGroups;
+      const groups = token === '*'
+        ? enemies.filter(e => snap.get(e) > 0 && !isTurret(e))
+        : token === 'TURRET'
+          ? enemies.filter(e => isTurret(e) && snap.get(e) > 0)
+          : enemies.filter(e => shipTarget(e, token, snap));
+      const total = groups.reduce((sum, e) => sum + snap.get(e), 0);
+      if (!total) return;
+      groups.forEach(e => {
+        const share = snap.get(e) / total;
+        if (b[0] > 0 && isTurret(e)) {
+          const hp = e.currentHp ?? e.armor;
+          const taken = Math.min(hp, b[0] * share);
+          e.currentHp = hp - taken;
+          if (e.currentHp <= 0) {
+            e.count = 0;
+            e.currentHp = 0;
+            e.gunDead = (e.gunDead || 0) + 1;
+            roundEvents.push(`${e.name} destroyed`);
+          } else if (taken > 0) {
+            roundEvents.push(`${e.name} took ${Math.floor(taken).toLocaleString()} damage, ${Math.floor(e.currentHp).toLocaleString()} HP left`);
+          }
+        } else if (b[0] > 0 && e.armor > 0) {
+          const kills = Math.min(e.count, Math.floor(b[0] * share / e.armor));
+          e.count -= kills;
+          e.gunDead = (e.gunDead || 0) + kills;
+          if (kills) roundEvents.push(`${e.name} lost ${kills.toLocaleString()} to guns`);
+        }
+        let left = e.count;
+        if (b[1] > 0 && left > 0) {
+          const stunned = Math.min(left, Math.floor(b[1] * share * (100 - (e.empResistance || 0)) / 100));
+          e.empDisabled = (e.empDisabled || 0) + stunned;
+          if (stunned) roundEvents.push(`${e.name} stunned ${stunned.toLocaleString()}`);
+        }
+        left = e.count;
+        if (b[2] > 0 && left > 0 && e.armor > 0 && canSteal(e)) {
+          const got = Math.min(left, Math.floor(b[2] * share * (100 - (e.subversionResistance || 0)) / 100 / e.armor));
+          if (got) {
+            e.count -= got;
+            e.stolenAway = (e.stolenAway || 0) + got;
+            roundEvents.push(`${e.name} stolen ${got.toLocaleString()}`);
+          }
+        }
+      });
+    });
+  }
+}
+
 function runSimulation() {
   const ffConflicts = checkFriendlyFireConflict();
   if (ffConflicts.length > 0) {
@@ -3505,7 +3670,7 @@ function runSimulation() {
   
   // Build deep clones of attacker and defender combat groups
   const atkArmorMult = 1.0 + (techLevels.atkHulls * 0.05);
-  const defArmorMult = 1.10 * (1.0 + (techLevels.defHulls * 0.05));
+  const defArmorMult = 1.0 + 0.10 + (techLevels.defHulls * 0.05);
   const pdsMult = 1.0 + (techLevels.defPds * 0.03);
 
   const atkGroups = [];
@@ -3526,6 +3691,8 @@ function runSimulation() {
         damage: (sDef.damage ?? ((sDef.gun || 0) * 2.5)),
         empDamage: sDef.empDamage || 0,
         empResistance: sDef.empResistance || 0,
+        subversionDamage: sDef.subversionDamage || 0,
+        subversionResistance: sDef.subversionResistance || 0,
         gun: sDef.gun || 0,
         evasion: sDef.evasion || 0,
         init: sDef.init || 6,
@@ -3561,6 +3728,8 @@ function runSimulation() {
         damage: (sDef.damage ?? ((sDef.gun || 0) * 2.5)),
         empDamage: sDef.empDamage || 0,
         empResistance: sDef.empResistance || 0,
+        subversionDamage: sDef.subversionDamage || 0,
+        subversionResistance: sDef.subversionResistance || 0,
         gun: sDef.gun || 0,
         evasion: sDef.evasion || 0,
         init: sDef.init || 6,
@@ -3578,146 +3747,66 @@ function runSimulation() {
     }
   });
 
-  // Planetary Shield calculation
+  // Shield soaks a flat percent of attacker gun damage until its health is gone.
   const shieldLvl = defenderPds['main-shield-generator'] || 0;
-  const shieldAbsorbPct = Math.min(0.50, shieldLvl * 0.10);
-  let currentShieldHp = 3000 * shieldLvl * pdsMult;
+  const shieldDef = PDS_DEFINITIONS['main-shield-generator'];
+  const shield = {
+    pct: Math.min(0.50, shieldLvl * 0.10),
+    hp: (shieldDef.armor || 0) * shieldLvl * pdsMult
+  };
+
+  ['main-ion-cannon', 'main-missile-silo', 'main-laser-battery'].forEach(pid => {
+    const pLvl = defenderPds[pid] || 0;
+    if (pLvl <= 0) return;
+    const pDef = PDS_DEFINITIONS[pid];
+    const hp = (pDef.armor || 0) * pLvl * pdsMult;
+    defGroups.push({
+      unitId: pid,
+      name: pDef.name,
+      fleetId: 'def_pds',
+      fleetName: 'Planetary Defenses',
+      side: 'defender',
+      isPds: true,
+      count: 1,
+      initialCount: 1,
+      armor: hp,
+      currentHp: hp,
+      damage: (pDef.damage || 0) * pLvl * pdsMult,
+      empDamage: 0,
+      empResistance: 50,
+      subversionDamage: 0,
+      subversionResistance: 0,
+      gun: (pDef.gun || 0) * pLvl,
+      init: pDef.init || 2,
+      shipClass: 'PDS',
+      category: 'PDS',
+      nonCombat: false,
+      targetClass1: pDef.targetClass1 || '',
+      targetClass2: pDef.targetClass2 || '',
+      targetClass3: pDef.targetClass3 || '',
+      cost: pDef.cost || { metal: 0, crystal: 0, eonium: 0 },
+      asteroidCapacity: 0,
+      resourceCapacity: 0,
+      empDisabled: 0,
+      gunDead: 0
+    });
+  });
 
   const roundEvents = [];
 
   // Round Simulation Loop
-  for (let round = 1; round <= maxRounds; round++) {
+  for (let round = 1; round <= 1; round++) {
     const aliveAtk = atkGroups.filter(g => g.count > 0);
     const aliveDef = defGroups.filter(g => g.count > 0);
     if (aliveAtk.length === 0 || aliveDef.length === 0) break;
 
-    // Reset round EMP
     atkGroups.forEach(g => g.empDisabled = 0);
     defGroups.forEach(g => g.empDisabled = 0);
 
-    // 1. PDS Firing Phase
-    ['main-laser-battery', 'main-missile-silo', 'main-ion-cannon'].forEach(pid => {
-      const pLvl = defenderPds[pid] || 0;
-      if (pLvl <= 0) return;
-      const pDef = PDS_DEFINITIONS[pid];
-      let pDmg = (pDef.damage || 80) * pLvl * pdsMult;
-      
-      // Target matching ships
-      const pdsTargets = aliveAtk.filter(g => matchesTargetClass(g, pDef.targetClass1) && g.count > 0);
-      const chosenList = pdsTargets.length > 0 ? pdsTargets : aliveAtk;
-      if (chosenList.length === 0) return;
-
-      for (const target of chosenList) {
-        if (pDmg <= 0 || target.count <= 0) break;
-        const destroyed = Math.min(target.count, Math.floor(pDmg / target.armor));
-        if (destroyed > 0) {
-          target.count -= destroyed;
-          const dmgUsed = destroyed * target.armor;
-          pDmg -= dmgUsed;
-          roundEvents.push(`🛡️ DEFENDER [Base PDS] ${pDef.name} (Lvl ${pLvl}) fired at [${target.fleetName}] ${target.name} -> dealt ${dmgUsed.toLocaleString()} dmg, destroyed ${destroyed.toLocaleString()} ships (Round ${round})`);
-        }
-      }
-    });
-
-    // 2. Ships Firing Phase in Initiative Order (lowest init number shoots first)
-    const allShooters = [...atkGroups.filter(g => g.count > 0), ...defGroups.filter(g => g.count > 0)];
-    allShooters.sort((a, b) => a.init - b.init);
-
-    for (const shooter of allShooters) {
-      const activeCount = shooter.count - Math.min(shooter.empDisabled || 0, shooter.count);
-      if (activeCount <= 0) continue;
-      const enemies = shooter.side === 'attacker' ? defGroups.filter(g => g.count > 0) : atkGroups.filter(g => g.count > 0);
-      if (enemies.length === 0) break;
-
-      // Select target matching priority classes
-      let candidates = enemies.filter(e => matchesTargetClass(e, shooter.targetClass1));
-      let eff = 1.0;
-      if (candidates.length === 0) {
-        candidates = enemies.filter(e => matchesTargetClass(e, shooter.targetClass2));
-        eff = 0.80;
-      }
-      if (candidates.length === 0) {
-        candidates = enemies.filter(e => matchesTargetClass(e, shooter.targetClass3));
-        eff = 0.70;
-      }
-      if (candidates.length === 0) {
-        candidates = enemies;
-        eff = 1.0;
-      }
-
-      let dmg = activeCount * shooter.damage * eff;
-      if (shooter.side === 'attacker' && currentShieldHp > 0 && shieldAbsorbPct > 0) {
-        const absorbed = Math.min(dmg * shieldAbsorbPct, currentShieldHp);
-        currentShieldHp -= absorbed;
-        dmg -= absorbed;
-      }
-
-      // Apply damage with evasion and gun tracking
-      for (const target of candidates) {
-        if (dmg <= 0 || target.count <= 0) break;
-
-        const targetEvasion = target.evasion || 0;
-        let evasionMult = 1.0;
-        if (targetEvasion > 0 && shooter.gun > 0) {
-          const effectiveGun = Math.max(5.0, shooter.gun - targetEvasion);
-          evasionMult = effectiveGun / shooter.gun;
-        } else if (targetEvasion > 0 && shooter.gun === 0) {
-          evasionMult = Math.max(0.05, 1.0 - (targetEvasion / 100.0));
-        }
-
-        const effectiveDmg = dmg * evasionMult;
-        let destroyed = Math.min(target.count, Math.floor(effectiveDmg / target.armor));
-        if (destroyed === 0 && effectiveDmg > target.armor * 0.75) destroyed = 1;
-        const dmgUsedEffective = Math.min(effectiveDmg, destroyed * target.armor);
-        const dmgUsedRaw = (evasionMult > 0) ? (dmgUsedEffective / evasionMult) : dmgUsedEffective;
-
-        if (destroyed > 0 || dmgUsedEffective > 0) {
-          target.count -= destroyed;
-          target.empDisabled = Math.min(target.empDisabled || 0, target.count);
-          dmg -= dmgUsedRaw;
-          const sideTag = shooter.side === 'attacker' ? '🚀 ATTACKER' : '🛡️ DEFENDER';
-          const effNote = eff < 1.0 ? ` (${Math.round(eff * 100)}% eff)` : '';
-          const evaNote = targetEvasion > 0 ? ` [${Math.round(evasionMult * 100)}% hit vs ${targetEvasion}% eva]` : '';
-          const countLabel = (shooter.empDisabled > 0)
-            ? `${activeCount.toLocaleString()}x (of ${shooter.count.toLocaleString()}, ${shooter.empDisabled.toLocaleString()} stunned)`
-            : `${shooter.count.toLocaleString()}x`;
-          roundEvents.push(`${sideTag} [${shooter.fleetName}] ${countLabel} ${shooter.name} (Init ${shooter.init}) fired at [${target.fleetName}] ${target.name} -> dealt ${dmgUsedEffective.toLocaleString()} dmg${effNote}${evaNote}, destroyed ${destroyed.toLocaleString()} ships (Round ${round})`);
-        }
-      }
-
-      // EMP: shots = active ships * empDamage; each shot stuns ONE ship with
-      // chance max(0, min(1, 0.5 - empRes/100)). Only hit ships are disabled; leftover shots spill over.
-      if (shooter.empDamage > 0) {
-        let shots = activeCount * shooter.empDamage * eff;
-        for (const target of candidates) {
-          if (shots <= 0) break;
-          const available = target.count - Math.min(target.empDisabled || 0, target.count);
-          if (available <= 0) continue;
-
-          const targetEvasion = target.evasion || 0;
-          let evasionMult = 1.0;
-          if (targetEvasion > 0 && shooter.gun > 0) {
-            evasionMult = Math.max(5.0, shooter.gun - targetEvasion) / shooter.gun;
-          } else if (targetEvasion > 0) {
-            evasionMult = Math.max(0.05, 1.0 - (targetEvasion / 100.0));
-          }
-          const empChance = Math.max(0, Math.min(1.0, 0.5 - (target.empResistance / 100))) * evasionMult;
-          const sideTag = shooter.side === 'attacker' ? '🚀 ATTACKER' : '🛡️ DEFENDER';
-          if (empChance <= 0) {
-            roundEvents.push(`🛡️ ${target.name} [${target.fleetName}] resisted EMP from ${shooter.name} (EMP res ${target.empResistance}%) (Round ${round})`);
-            continue;
-          }
-          const stunned = Math.min(available, Math.floor(shots * empChance));
-          if (stunned <= 0) break;
-          target.empDisabled = (target.empDisabled || 0) + stunned;
-          shots -= stunned / empChance;
-          roundEvents.push(`⚡ ${sideTag} [${shooter.fleetName}] ${activeCount.toLocaleString()}x ${shooter.name} EMP stunned ${stunned.toLocaleString()}/${target.count.toLocaleString()} ${target.name} [${target.fleetName}] (${Math.round(empChance * 100)}% per shot, Round ${round})`);
-        }
-      }
-    }
+    resolveFormulaRound(atkGroups, defGroups, roundEvents, shield);
   }
 
-  renderSimulationResults(atkGroups, defGroups, roundEvents);
+    renderSimulationResults(atkGroups, defGroups, roundEvents);
 }
 
 function renderSimulationResults(atkGroups, defGroups, events) {
@@ -3737,16 +3826,19 @@ function renderSimulationResults(atkGroups, defGroups, events) {
   const bannerColor = atkWin ? '#ef4444' : (defWin ? '#38bdf8' : '#f59e0b');
   const bannerText = atkWin ? '⚔️ DECISIVE ATTACKER VICTORY' : (defWin ? '🛡️ DECISIVE DEFENDER VICTORY' : '⚖️ CONTESTED BATTLE STALEMATE');
 
-  // Salvage (30%)
-  let salvMetal = 0, salvCrystal = 0, salvEonium = 0;
+  // Shared salvage pool of gun deaths only. Attacker 20%, defender 80%.
+  let poolM = 0, poolC = 0, poolE = 0;
   [...atkGroups, ...defGroups].forEach(g => {
-    const lost = g.initialCount - g.count;
-    if (lost > 0) {
-      salvMetal += Math.floor((g.cost.metal || 0) * lost * 0.30);
-      salvCrystal += Math.floor((g.cost.crystal || 0) * lost * 0.30);
-      salvEonium += Math.floor((g.cost.eonium || 0) * lost * 0.30);
+    const dead = g.gunDead || 0;
+    if (dead > 0) {
+      poolM += (g.cost.metal || 0) * dead;
+      poolC += (g.cost.crystal || 0) * dead;
+      poolE += (g.cost.eonium || 0) * dead;
     }
   });
+  const salvMetal = Math.floor(poolM * 0.20) + Math.floor(poolM * 0.80);
+  const salvCrystal = Math.floor(poolC * 0.20) + Math.floor(poolC * 0.80);
+  const salvEonium = Math.floor(poolE * 0.20) + Math.floor(poolE * 0.80);
   const salvTotalRes = salvMetal + salvCrystal + salvEonium;
   const salvScoreEquiv = Math.round(salvTotalRes / 9);
 
@@ -3806,6 +3898,9 @@ function renderSimulationResults(atkGroups, defGroups, events) {
   <div class="panel" style="border-color: ${bannerColor}; margin-top: 1.5rem; background: rgba(15, 23, 42, 0.95);">
     <div style="font-family: var(--font-display); font-size: 1.3rem; font-weight: 900; color: ${bannerColor}; margin-bottom: 0.5rem; text-transform: uppercase;">
       ${bannerText}
+    </div>
+    <div style="font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-dim); margin-bottom: 0.8rem;">
+      Listed classes at 100% / 70% / 50%. Leftover attacker fire hits turrets at full damage, or holds. Shield soaks normal shots, 10% per level up to 50%.
     </div>
     <div style="display: flex; gap: 1.5rem; flex-wrap: wrap; margin-bottom: 1.25rem; font-family: var(--font-mono); font-size: 0.88rem;">
       <span style="color: #38bdf8;">🛡️ Defender Losses: <strong style="color: #fff;">${defLost.toLocaleString()} / ${defArrived.toLocaleString()}</strong> (${defArrived > 0 ? Math.round((defLost / defArrived) * 100) : 0}%)</span>
@@ -3889,7 +3984,7 @@ function renderSimulationResults(atkGroups, defGroups, events) {
 
     <!-- Debris Field Salvage Projection -->
     <div style="padding: 0.75rem 1rem; background: rgba(56, 189, 248, 0.06); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 6px; font-family: var(--font-mono); font-size: 0.85rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1.5rem;">
-      <span style="font-weight: 700; color: #38bdf8;">♻️ Projected Debris Salvage (30%):</span>
+      <span style="font-weight: 700; color: #38bdf8;">♻️ Shared salvage (attacker 20% / defender 80%):</span>
       <div style="display: flex; gap: 1.25rem; flex-wrap: wrap;">
         <span>🔩 Metal: <strong style="color: #cbd5e1;">${salvMetal.toLocaleString()}</strong></span>
         <span>💎 Crystal: <strong style="color: #38bdf8;">${salvCrystal.toLocaleString()}</strong></span>

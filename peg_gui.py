@@ -483,6 +483,24 @@ class PegasusHandler(BaseHTTPRequestHandler):
                 self._send_json({"success": False, "error": str(e)}, status=500)
             return
 
+        if url_path == "/api/resolve_planet":
+            try:
+                from urllib.parse import parse_qs, urlparse
+                qs = parse_qs(urlparse(self.path).query)
+                target = (qs.get("target", [""])[0] or "").strip()
+                resolved_id, planet = mcp_client.resolve_planet_id(target)
+                self._send_json({
+                    "success": True,
+                    "planetId": resolved_id,
+                    "name": planet.get("name") if planet else None,
+                    "coords": planet.get("coords") if planet else None,
+                })
+            except ValueError as e:
+                self._send_json({"success": False, "error": str(e)}, status=404)
+            except Exception as e:
+                self._send_json({"success": False, "error": str(e)}, status=500)
+            return
+
         # Combat Simulator Endpoints (GET)
         if url_path == "/api/combat/attacker_fleets":
             try:
@@ -1233,6 +1251,19 @@ class PegasusHandler(BaseHTTPRequestHandler):
                 return
 
             try:
+                if tool_name in ("launch_fleet", "launch_fleet_preview") and isinstance(args, dict) and args.get("targetPlanetId"):
+                    raw_target = str(args["targetPlanetId"]).strip()
+                    try:
+                        resolved_id, planet = mcp_client.resolve_planet_id(raw_target)
+                        args = dict(args)
+                        args["targetPlanetId"] = resolved_id
+                        if planet and resolved_id != raw_target:
+                            log_to_bot_log(f"🧭 Resolved target '{raw_target}' -> {planet.get('name', 'Planet')} ({resolved_id})")
+                    except ValueError as ve:
+                        log_to_bot_log(f"❌ [Immediate Order: {tool_name}] INVALID TARGET: {ve}")
+                        self._send_json({"success": False, "error": str(ve)}, status=400)
+                        return
+
                 result = mcp_client.call_tool(tool_name, args)
                 # Check if result indicates a blocked action (e.g. Wave Distorter) or error
                 is_blocked = False
@@ -5755,7 +5786,7 @@ HTML_CONTENT = r"""<!DOCTYPE html>
     updatePinButton();
   }
 
-  function selectTool(toolName) {
+  async function selectTool(toolName) {
     selectedTool = allTools.find(t => t.name === toolName);
     if (!selectedTool) return;
     try { localStorage.setItem('peg_last_tool', toolName); } catch (e) {}
@@ -5789,6 +5820,8 @@ HTML_CONTENT = r"""<!DOCTYPE html>
       return;
     }
 
+    const fleetData = (toolName === 'launch_fleet' || keys.includes('ships') || keys.includes('fleetId')) ? await ensureDispatchFleetData() : null;
+
     keys.forEach(k => {
       const p = props[k];
       const isReq = required.includes(k);
@@ -5796,7 +5829,23 @@ HTML_CONTENT = r"""<!DOCTYPE html>
       fg.className = 'form-group';
       
       let inputHtml = '';
-      if (p.type === 'boolean') {
+      if (k === 'fleetId' && toolName === 'launch_fleet' && fleetData) {
+        inputHtml = `
+          <div style="display: flex; gap: 0.4rem; align-items: center;">
+            <select id="param-${k}" class="form-control" style="font-size: 0.82rem; flex: 1;" onchange="onDispatchFleetIdSelect(this.value, 'param-ships', 'tool-fleet-preset')">${buildFleetIdOptions(fleetData)}</select>
+            <button type="button" class="btn-refresh" style="font-size: 0.72rem; padding: 0.3rem 0.55rem; white-space: nowrap;" onclick="refreshDispatchFleetData('tool-fleet-preset', 'param-fleetId')">🔄 Refresh</button>
+          </div>
+          <div style="font-size: 0.72rem; color: var(--text-dim); margin-top: 0.2rem;">Pick any named fleet (including Returning) to reuse its slot instead of creating a new ad-hoc fleet.</div>
+        `;
+      } else if (k === 'ships' && fleetData) {
+        inputHtml = `
+          <div style="display: flex; gap: 0.4rem; align-items: center; margin-bottom: 0.4rem;">
+            <select id="tool-fleet-preset" class="form-control" style="font-size: 0.82rem; flex: 1;" onchange="onDispatchFleetPresetChange(this.value, 'param-ships', 'param-fleetId')">${buildFleetPresetOptions(fleetData)}</select>
+            <button type="button" class="btn-refresh" style="font-size: 0.72rem; padding: 0.3rem 0.55rem; white-space: nowrap;" onclick="refreshDispatchFleetData('tool-fleet-preset', 'param-fleetId')">🔄 Refresh</button>
+          </div>
+          <textarea id="param-${k}" class="form-control" rows="3" style="font-family: var(--font-mono); font-size: 0.8rem;" placeholder="${p.description || ''}"></textarea>
+        `;
+      } else if (p.type === 'boolean') {
         inputHtml = `
           <select id="param-${k}" class="form-control">
             <option value="false">false</option>
@@ -5806,7 +5855,9 @@ HTML_CONTENT = r"""<!DOCTYPE html>
       } else if (p.type === 'number' || p.type === 'integer') {
         inputHtml = `<input type="number" id="param-${k}" class="form-control" placeholder="${p.description || ''}">`;
       } else {
-        inputHtml = `<input type="text" id="param-${k}" class="form-control" placeholder="${p.description || ''}">`;
+        const hintAttr = k === 'targetPlanetId' ? ` oninput="scheduleResolveTargetHint(this.value, 'tool-target-planet-hint')" onblur="resolveTargetPlanetHint(this.value, 'tool-target-planet-hint')"` : '';
+        inputHtml = `<input type="text" id="param-${k}" class="form-control" placeholder="${p.description || ''}"${hintAttr}>` +
+          (k === 'targetPlanetId' ? '<div id="tool-target-planet-hint" style="font-size: 0.74rem; margin-top: 0.25rem; font-family: var(--font-mono);"></div>' : '');
       }
 
       fg.innerHTML = `
@@ -6597,6 +6648,205 @@ HTML_CONTENT = r"""<!DOCTYPE html>
   };
 
   let dispatchRawMode = false;
+  let dispatchFleetData = null;
+
+  async function ensureDispatchFleetData(forceRefresh = false) {
+    if (dispatchFleetData && !forceRefresh) return dispatchFleetData;
+    try {
+      const res = await fetch('/api/combat/attacker_fleets');
+      const json = await res.json();
+      if (json && json.success) {
+        dispatchFleetData = {
+          namedFleets: json.namedFleets || [],
+          hangarShips: json.hangarShips || {}
+        };
+      }
+    } catch(e) {
+      console.error("Error loading fleet data for dispatcher:", e);
+    }
+    return dispatchFleetData || { namedFleets: [], hangarShips: {} };
+  }
+
+  function formatShipSummary(shipsObj) {
+    const entries = Object.entries(shipsObj || {}).filter(([, qty]) => Number(qty) > 0);
+    const total = entries.reduce((acc, [, qty]) => acc + Number(qty), 0);
+    const preview = entries
+      .slice(0, 3)
+      .map(([sid, qty]) => `${qty} ${sid.replace(/^main-[^-]+-/, '')}`)
+      .join(', ');
+    const suffix = entries.length > 3 ? `, +${entries.length - 3} more` : '';
+    return { total, summary: preview ? `${preview}${suffix}` : 'empty' };
+  }
+
+  function formatFleetStatusTag(nf) {
+    if (!nf || !nf.status) return '';
+    if (nf.status === 'RETURNING' && nf.returnsAt != null) {
+      return ` [RETURNING → tick ${nf.returnsAt}]`;
+    }
+    if (nf.status === 'TRAVELING' && nf.arrivesAt != null) {
+      return ` [TRAVELING → arrives ${nf.arrivesAt}]`;
+    }
+    return ` [${nf.status}]`;
+  }
+
+  function buildFleetIdOptions(fleetData) {
+    const namedFleets = (fleetData && fleetData.namedFleets) || [];
+    let opts = '<option value="">-- None (launch ad-hoc from ships array) --</option>';
+    namedFleets.forEach((nf, idx) => {
+      if (!nf || !nf.id) return;
+      const { total, summary } = formatShipSummary(nf.ships || {});
+      const name = nf.name || `Fleet ${idx + 1}`;
+      const statusTag = formatFleetStatusTag(nf);
+      opts += `<option value="${nf.id}">🚀 ${name}${statusTag} — ${total.toLocaleString()} ships (${summary})</option>`;
+    });
+    return opts;
+  }
+
+  function buildFleetPresetOptions(fleetData) {
+    const namedFleets = (fleetData && fleetData.namedFleets) || [];
+    const hangarShips = (fleetData && fleetData.hangarShips) || {};
+    let opts = '<option value="">-- Choose a Fleet (or Base Ships) --</option>';
+
+    if (namedFleets.length > 0) {
+      opts += '<optgroup label="🚀 Named Fleets (uses fleetId)">';
+      namedFleets.forEach((nf, idx) => {
+        const { total, summary } = formatShipSummary(nf.ships || {});
+        if (total <= 0) return;
+        const status = formatFleetStatusTag(nf);
+        const name = nf.name || `Fleet ${idx + 1}`;
+        opts += `<option value="named:${idx}">🚀 ${name}${status} — ${total.toLocaleString()} ships (${summary})</option>`;
+      });
+      opts += '</optgroup>';
+    }
+
+    const hangarInfo = formatShipSummary(hangarShips);
+    if (hangarInfo.total > 0) {
+      opts += '<optgroup label="🏠 Home Base (ad-hoc slot)">';
+      opts += `<option value="hangar">🏠 Base / Hangar (All Idle Ships) — ${hangarInfo.total.toLocaleString()} ships (${hangarInfo.summary})</option>`;
+      opts += '</optgroup>';
+    }
+
+    if (typeof simAttackerFleets !== 'undefined' && Array.isArray(simAttackerFleets) && simAttackerFleets.length > 0) {
+      const nonEmptySim = simAttackerFleets.filter(f => formatShipSummary(f.ships || {}).total > 0);
+      if (nonEmptySim.length > 0) {
+        opts += '<optgroup label="⚔️ Battle Calc Fleets">';
+        nonEmptySim.forEach((sf, idx) => {
+          const { total, summary } = formatShipSummary(sf.ships || {});
+          opts += `<option value="sim:${idx}">⚔️ ${sf.name || 'Calc Fleet ' + (idx + 1)} — ${total.toLocaleString()} ships (${summary})</option>`;
+        });
+        opts += '</optgroup>';
+      }
+    }
+
+    return opts;
+  }
+
+  function _maybeSuggestReturnTick(nf) {
+    if (!nf || nf.returnsAt == null) return;
+    const schedEl = document.getElementById('bot-dispatch-schedule');
+    const tickEl = document.getElementById('bot-custom-tick-val');
+    if (schedEl && schedEl.value === 'specific_tick' && tickEl) {
+      tickEl.value = nf.returnsAt;
+      showToast(`Suggested Tick ${nf.returnsAt} (when ${nf.name || 'fleet'} returns)`);
+    }
+  }
+
+  function onDispatchFleetIdSelect(fleetIdVal, shipsTargetId = 'dispatch-param-ships', presetSelId = 'dispatch-fleet-preset') {
+    const textarea = document.getElementById(shipsTargetId);
+    const presetSel = document.getElementById(presetSelId);
+    if (fleetIdVal) {
+      if (textarea) textarea.value = '';
+      if (presetSel) presetSel.value = '';
+      const nf = ((dispatchFleetData && dispatchFleetData.namedFleets) || []).find(f => f.id === fleetIdVal);
+      _maybeSuggestReturnTick(nf);
+    }
+  }
+
+  function onDispatchFleetPresetChange(presetVal, targetId = 'dispatch-param-ships', fleetIdElId = 'dispatch-param-fleetId') {
+    const textarea = document.getElementById(targetId);
+    const fleetIdEl = document.getElementById(fleetIdElId);
+    if (!presetVal) return;
+
+    if (presetVal.startsWith('named:')) {
+      const idx = parseInt(presetVal.slice(6), 10);
+      const nf = ((dispatchFleetData && dispatchFleetData.namedFleets) || [])[idx];
+      if (nf && nf.id && fleetIdEl) {
+        fleetIdEl.value = nf.id;
+        if (textarea) textarea.value = '';
+        _maybeSuggestReturnTick(nf);
+        return;
+      }
+      if (nf && textarea) {
+        const shipArray = Object.entries(nf.ships || {})
+          .filter(([, qty]) => Number(qty) > 0)
+          .map(([shipId, qty]) => ({ shipId, quantity: Number(qty) }));
+        textarea.value = JSON.stringify(shipArray, null, 2);
+      }
+      return;
+    }
+
+    if (fleetIdEl) fleetIdEl.value = '';
+    if (!textarea) return;
+
+    let shipsObj = null;
+    if (presetVal === 'hangar') {
+      shipsObj = (dispatchFleetData && dispatchFleetData.hangarShips) || {};
+    } else if (presetVal.startsWith('sim:') && typeof simAttackerFleets !== 'undefined') {
+      const idx = parseInt(presetVal.slice(4), 10);
+      const nonEmptySim = simAttackerFleets.filter(f => formatShipSummary(f.ships || {}).total > 0);
+      const sf = nonEmptySim[idx];
+      if (sf) shipsObj = sf.ships || {};
+    }
+
+    if (!shipsObj) return;
+    const shipArray = Object.entries(shipsObj)
+      .filter(([, qty]) => Number(qty) > 0)
+      .map(([shipId, qty]) => ({ shipId, quantity: Number(qty) }));
+    textarea.value = JSON.stringify(shipArray, null, 2);
+  }
+
+  async function refreshDispatchFleetData(selId = 'dispatch-fleet-preset', fleetIdSelId = 'dispatch-param-fleetId') {
+    const sel = document.getElementById(selId);
+    const fleetIdSel = document.getElementById(fleetIdSelId);
+    if (sel) sel.innerHTML = '<option value="">Loading fleets...</option>';
+    const data = await ensureDispatchFleetData(true);
+    if (sel) sel.innerHTML = buildFleetPresetOptions(data);
+    if (fleetIdSel) fleetIdSel.innerHTML = buildFleetIdOptions(data);
+    showToast('Refreshed fleet list');
+  }
+
+  let _resolveHintTimer = null;
+  function scheduleResolveTargetHint(val, hintId) {
+    if (_resolveHintTimer) clearTimeout(_resolveHintTimer);
+    _resolveHintTimer = setTimeout(() => resolveTargetPlanetHint(val, hintId), 350);
+  }
+
+  async function resolveTargetPlanetHint(val, hintId) {
+    const hintEl = document.getElementById(hintId);
+    if (!hintEl) return;
+    const raw = (val || '').trim();
+    if (!raw) {
+      hintEl.textContent = '';
+      return;
+    }
+    hintEl.style.color = 'var(--text-dim)';
+    hintEl.textContent = 'Resolving target...';
+    try {
+      const res = await fetch('/api/resolve_planet?target=' + encodeURIComponent(raw));
+      const data = await res.json();
+      if (data.success && data.planetId) {
+        hintEl.style.color = 'var(--green)';
+        const label = data.name ? `${data.coords || raw} → ${data.name}` : raw;
+        hintEl.textContent = `✅ Valid target: ${label} (${data.planetId})`;
+      } else {
+        hintEl.style.color = 'var(--red)';
+        hintEl.textContent = `❌ ${data.error || 'Target planet not found'}`;
+      }
+    } catch (e) {
+      hintEl.style.color = 'var(--yellow)';
+      hintEl.textContent = '⚠️ Could not verify target: ' + e.message;
+    }
+  }
 
   async function ensureRefData() {
     if (refData.constructions.length || refData.research.length || refData.ships.length) return refData;
@@ -6754,6 +7004,7 @@ HTML_CONTENT = r"""<!DOCTYPE html>
     }
 
     await ensureRefData();
+    const fleetData = (toolName === 'launch_fleet' || keys.includes('ships') || keys.includes('fleetId')) ? await ensureDispatchFleetData() : null;
     let html = '';
 
     for (const k of keys) {
@@ -6766,7 +7017,19 @@ HTML_CONTENT = r"""<!DOCTYPE html>
       html += '<label class="form-label" style="font-size: 0.78rem;">' + k + reqMark + ' ' + typeLabel + '</label>';
 
       // Check for reference-data-populated dropdowns
-      if (k === 'constructionId' && refData.constructions.length) {
+      if (k === 'fleetId' && toolName === 'launch_fleet' && fleetData) {
+        html += '<div style="display: flex; gap: 0.4rem; align-items: center;">';
+        html += '<select id="dispatch-param-' + k + '" class="form-control" style="font-size: 0.82rem; flex: 1;" onchange="onDispatchFleetIdSelect(this.value)">' + buildFleetIdOptions(fleetData) + '</select>';
+        html += '<button type="button" class="btn-refresh" style="font-size: 0.72rem; padding: 0.3rem 0.55rem; white-space: nowrap;" onclick="refreshDispatchFleetData()">🔄 Refresh</button>';
+        html += '</div>';
+        html += '<div style="font-size: 0.72rem; color: var(--text-dim); margin-top: 0.2rem;">Choose any named fleet (even Returning) to reuse its slot; leave empty only for ad-hoc ships.</div>';
+      } else if (k === 'ships' && fleetData) {
+        html += '<div style="display: flex; gap: 0.4rem; align-items: center; margin-bottom: 0.4rem;">';
+        html += '<select id="dispatch-fleet-preset" class="form-control" style="font-size: 0.82rem; flex: 1;" onchange="onDispatchFleetPresetChange(this.value)">' + buildFleetPresetOptions(fleetData) + '</select>';
+        html += '<button type="button" class="btn-refresh" style="font-size: 0.72rem; padding: 0.3rem 0.55rem; white-space: nowrap;" onclick="refreshDispatchFleetData()">🔄 Refresh</button>';
+        html += '</div>';
+        html += '<textarea id="dispatch-param-' + k + '" class="form-control" rows="3" style="font-family: var(--font-mono); font-size: 0.8rem; background: #030712; color: #a5f3fc;" placeholder="' + (p.description || 'JSON ' + p.type) + '"></textarea>';
+      } else if (k === 'constructionId' && refData.constructions.length) {
         html += buildRefDropdown(k, refData.constructions, 'definitionId', 'name', ['category']);
       } else if (k === 'shipDefinitionId' && refData.ships.length) {
         html += buildRefDropdown(k, refData.ships, 'definitionId', 'name', ['class', 'faction']);
@@ -6798,7 +7061,11 @@ HTML_CONTENT = r"""<!DOCTYPE html>
       } else if (p.type === 'object' || p.type === 'array') {
         html += '<textarea id="dispatch-param-' + k + '" class="form-control" rows="2" style="font-family: var(--font-mono); font-size: 0.8rem; background: #030712; color: #a5f3fc;" placeholder="' + (p.description || 'JSON ' + p.type) + '"></textarea>';
       } else {
-        html += '<input type="text" id="dispatch-param-' + k + '" class="form-control" style="font-size: 0.82rem;" placeholder="' + (p.description || '') + '">';
+        const hintAttr = k === 'targetPlanetId' ? ' oninput="scheduleResolveTargetHint(this.value, \'dispatch-target-planet-hint\')" onblur="resolveTargetPlanetHint(this.value, \'dispatch-target-planet-hint\')"' : '';
+        html += '<input type="text" id="dispatch-param-' + k + '" class="form-control" style="font-size: 0.82rem;" placeholder="' + (p.description || '') + '"' + hintAttr + '>';
+        if (k === 'targetPlanetId') {
+          html += '<div id="dispatch-target-planet-hint" style="font-size: 0.74rem; margin-top: 0.25rem; font-family: var(--font-mono);"></div>';
+        }
       }
       html += '</div>';
     }
@@ -13462,7 +13729,7 @@ HTML_CONTENT = r"""<!DOCTYPE html>
           ${dominanceBadge}
         </div>
         <div style="font-family: var(--font-mono); font-size: 0.92rem; color: var(--text-dim); margin-bottom: 1rem;">
-          Simulation concluded after <strong>${res.rounds}</strong> combat round(s). Tactical verdict: <strong style="color: ${dominanceSideColor};">${dominanceLabel}</strong>
+          One engagement. Listed classes hit at 100% / 70% / 50%. If those classes are gone, attackers shoot turrets at full damage, or hold fire. A shield soaks normal shots, 10% per level up to 50%. Verdict: <strong style="color: ${dominanceSideColor};">${escapeHtml(res.outcomeDetail || dominanceLabel)}</strong>
         </div>
 
         <!-- DOMINANCE BAR GAUGE -->

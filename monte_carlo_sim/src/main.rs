@@ -1,112 +1,106 @@
 //! Live-catalog Monte Carlo / exhaustive matchup engine.
-//! Combat rules copied from peg_combat.py (22 Oct 2026 live SHIP_DEFINITIONS).
-//! Kinetic = count * damage * targetEfficiency (100 / 80 / 70, fallback 100).
-//! EMP chance = 0.5 - empResistance/100; one group silenced per shooter.
+//! Updated for live server ship stats (November 2026).
+//! Combat rules faithful to peg_combat.py and docs/calc.html:
+//! - Specific ship class targeting (Fighter, Corvette, Frigate, Destroyer, Cruiser, Battleship)
+//! - Efficiency tiers: T1 = 100%, T2 = 80%, T3 = 70%. No shot outside those classes.
+//! - Per-ship EMP stun disruption: chance = max(0, 0.5 - empRes/100), zero hull damage
+//! - Stunned ships cannot fire in the same round, reset at end of round
 
-use std::env;
 use std::time::Instant;
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Class {
-    Light = 0,
-    Medium = 1,
-    Heavy = 2,
-    Special = 3,
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum HullClass {
+    Fighter = 0,
+    Corvette = 1,
+    Frigate = 2,
+    Destroyer = 3,
+    Cruiser = 4,
+    Battleship = 5,
 }
 
 #[derive(Clone, Copy)]
-#[allow(dead_code)]
-struct ShipDef {
-    name: &'static str,
-    faction: &'static str,
-    class: Class,
-    armor: f64,
-    damage: f64,
-    emp_damage: f64,
-    emp_res: f64,
-    init: u8,
-    cost_m: f64,
-    cost_c: f64,
-    cost_e: f64,
-    t1: Option<Class>,
-    t2: Option<Class>,
-    t3: Option<Class>,
-    cloak: bool,
-    is_imperator: bool,
-    is_oblivion: bool,
+pub struct ShipDef {
+    pub name: &'static str,
+    pub faction: &'static str,
+    pub class: HullClass,
+    pub armor: f64,
+    pub damage: f64,
+    pub emp_damage: f64,
+    pub emp_res: f64,
+    pub init: u8,
+    pub cost_m: f64,
+    pub cost_c: f64,
+    pub cost_e: f64,
+    pub t1: Option<HullClass>,
+    pub t2: Option<HullClass>,
+    pub t3: Option<HullClass>,
+    pub cloak: bool,
 }
 
 impl ShipDef {
-    fn cost(&self) -> f64 {
+    pub fn cost(&self) -> f64 {
         self.cost_m + self.cost_c + self.cost_e
     }
 }
 
-const N: usize = 24;
-const N_ARCH: usize = 25;
-const BUDGET: f64 = 10_000_000.0;
+pub const N: usize = 23;
+pub const N_ARCH: usize = 25;
+pub const BUDGET: f64 = 10_000_000.0;
 
-const VG_CENT: usize = 0;
-const VG_GUARD: usize = 1;
-const VG_SENT: usize = 2;
-#[allow(dead_code)]
-const VG_TITAN: usize = 3;
-#[allow(dead_code)]
-const VG_COLO: usize = 4;
-const VG_SOV: usize = 5;
-const VG_IMP: usize = 6;
-const ASH_FANG: usize = 7;
-const ASH_TALON: usize = 8;
-const ASH_VIPER: usize = 9;
-const ASH_RAV: usize = 10;
-const ASH_MAR: usize = 11;
-const ASH_REAP: usize = 12;
-const ASH_OBL: usize = 13;
-const SYN_PULSE: usize = 14;
-const SYN_ARC: usize = 15;
-const SYN_NEX: usize = 16;
-const SYN_MONO: usize = 17;
-const SYN_OBEL: usize = 18;
-const SYN_SING: usize = 19;
-const SYN_ORA: usize = 20;
-const VG_PICKET: usize = 21;
-const ASH_JUG: usize = 22;
-const SYN_LAT: usize = 23;
+pub const VAN_CENTURION: usize = 0;
+pub const VAN_COLOSSUS: usize = 1;
+pub const VAN_GUARDIAN: usize = 2;
+pub const VAN_IMPERATOR: usize = 3;
+pub const VAN_PICKET: usize = 4;
+pub const VAN_SENTINEL: usize = 5;
+pub const VAN_SOVEREIGN: usize = 6;
+pub const VAN_TITAN: usize = 7;
+pub const ASH_FANG: usize = 8;
+pub const ASH_JUGGERNAUT: usize = 9;
+pub const ASH_MARAUDER: usize = 10;
+pub const ASH_OBLIVION: usize = 11;
+pub const ASH_RAVAGER: usize = 12;
+pub const ASH_REAPER: usize = 13;
+pub const ASH_TALON: usize = 14;
+pub const ASH_VIPER: usize = 15;
+pub const SYN_ARC: usize = 16;
+pub const SYN_LATTICE: usize = 17;
+pub const SYN_MONOLITH: usize = 18;
+pub const SYN_NEXUS: usize = 19;
+pub const SYN_OBELISK: usize = 20;
+pub const SYN_PULSE: usize = 21;
+pub const SYN_SINGULARITY: usize = 22;
 
-const DEFS: [ShipDef; N] = [
-    // Vanguard
-    ship("Centurion", "Vanguard", Class::Medium, 89.0, 44.0, 0.0, 10.0, 4, 2200.0, 1400.0, 900.0, Some(Class::Medium), Some(Class::Heavy), Some(Class::Light), false, false, false),
-    ship("Guardian", "Vanguard", Class::Medium, 113.0, 58.0, 0.0, 14.0, 4, 3000.0, 1900.0, 1200.0, Some(Class::Heavy), Some(Class::Medium), Some(Class::Light), false, false, false),
-    ship("Sentinel", "Vanguard", Class::Medium, 139.0, 72.0, 0.0, 16.0, 4, 3800.0, 2400.0, 1500.0, Some(Class::Light), Some(Class::Medium), Some(Class::Heavy), false, false, false),
-    ship("Titan", "Vanguard", Class::Heavy, 250.0, 112.0, 0.0, 24.0, 5, 7800.0, 4900.0, 3500.0, Some(Class::Medium), Some(Class::Heavy), Some(Class::Light), false, false, false),
-    ship("Colossus", "Vanguard", Class::Heavy, 340.0, 156.0, 0.0, 30.0, 6, 11200.0, 7600.0, 5400.0, Some(Class::Heavy), Some(Class::Medium), Some(Class::Light), false, false, false),
-    ship("Sovereign", "Vanguard", Class::Heavy, 420.0, 200.0, 0.0, 35.0, 6, 14400.0, 9900.0, 7200.0, Some(Class::Medium), Some(Class::Heavy), Some(Class::Light), false, false, false),
-    ship("Imperator", "Vanguard", Class::Special, 720.0, 170.0, 0.0, 45.0, 11, 34000.0, 22000.0, 17000.0, Some(Class::Heavy), Some(Class::Medium), Some(Class::Light), false, true, false),
-    // Ashkari
-    ship("Fang", "Ashkari", Class::Light, 24.0, 16.0, 0.0, 19.0, 3, 900.0, 500.0, 500.0, Some(Class::Medium), Some(Class::Light), Some(Class::Heavy), false, false, false),
-    ship("Talon", "Ashkari", Class::Light, 31.0, 21.0, 0.0, 20.0, 3, 1250.0, 700.0, 700.0, Some(Class::Light), Some(Class::Medium), Some(Class::Heavy), false, false, false),
-    ship("Viper", "Ashkari", Class::Light, 36.0, 24.0, 0.0, 21.0, 4, 1500.0, 850.0, 850.0, Some(Class::Medium), Some(Class::Heavy), Some(Class::Light), false, false, false),
-    ship("Ravager", "Ashkari", Class::Medium, 54.0, 44.0, 0.0, 24.0, 4, 3200.0, 1800.0, 1800.0, Some(Class::Medium), Some(Class::Light), Some(Class::Heavy), false, false, false),
-    ship("Marauder", "Ashkari", Class::Medium, 66.0, 54.0, 0.0, 26.0, 5, 4200.0, 2400.0, 2400.0, Some(Class::Light), Some(Class::Medium), Some(Class::Heavy), false, false, false),
-    ship("Reaper", "Ashkari", Class::Medium, 80.0, 62.0, 0.0, 28.0, 5, 5200.0, 3000.0, 3000.0, Some(Class::Medium), Some(Class::Heavy), Some(Class::Light), false, false, false),
-    ship("Oblivion", "Ashkari", Class::Special, 470.0, 250.0, 0.0, 100.0, 7, 30000.0, 18000.0, 19000.0, Some(Class::Heavy), Some(Class::Medium), Some(Class::Light), false, false, true),
-    // Synthara
-    ship("Pulse", "Synthara", Class::Light, 40.0, 0.0, 12.0, 12.0, 2, 900.0, 1000.0, 400.0, Some(Class::Heavy), Some(Class::Light), Some(Class::Medium), false, false, false),
-    ship("Arc", "Synthara", Class::Light, 46.0, 0.0, 14.0, 14.0, 2, 1100.0, 1200.0, 500.0, Some(Class::Light), Some(Class::Heavy), Some(Class::Medium), false, false, false),
-    ship("Nexus", "Synthara", Class::Light, 54.0, 0.0, 16.0, 16.0, 3, 1300.0, 1450.0, 600.0, Some(Class::Heavy), Some(Class::Medium), Some(Class::Light), false, false, false),
-    ship("Monolith", "Synthara", Class::Heavy, 250.0, 0.0, 21.0, 40.0, 8, 7500.0, 8000.0, 3500.0, Some(Class::Heavy), Some(Class::Medium), Some(Class::Light), false, false, false),
-    ship("Obelisk", "Synthara", Class::Heavy, 330.0, 0.0, 25.0, 50.0, 9, 10500.0, 11000.0, 5500.0, Some(Class::Medium), Some(Class::Heavy), Some(Class::Light), false, false, false),
-    ship("Singularity", "Synthara", Class::Heavy, 420.0, 0.0, 29.0, 60.0, 9, 13000.0, 14000.0, 7500.0, Some(Class::Heavy), Some(Class::Medium), Some(Class::Light), false, false, false),
-    ship("Oracle", "Synthara", Class::Special, 640.0, 0.0, 60.0, 80.0, 8, 24000.0, 29000.0, 12000.0, Some(Class::Heavy), Some(Class::Medium), Some(Class::Light), true, false, false),
-    ship("Picket", "Vanguard", Class::Light, 40.0, 11.0, 0.0, 12.0, 5, 1100.0, 650.0, 450.0, Some(Class::Light), Some(Class::Medium), Some(Class::Heavy), false, false, false),
-    ship("Juggernaut", "Ashkari", Class::Heavy, 175.0, 84.0, 0.0, 22.0, 6, 8200.0, 4600.0, 4600.0, Some(Class::Heavy), Some(Class::Medium), Some(Class::Light), false, false, false),
-    ship("Lattice", "Synthara", Class::Medium, 70.0, 0.0, 12.0, 30.0, 2, 1750.0, 1900.0, 750.0, Some(Class::Medium), Some(Class::Heavy), Some(Class::Light), false, false, false),
+pub const DEFS: [ShipDef; N] = [
+    ship("Centurion", "Vanguard", HullClass::Fighter, 20.0, 12.0, 0.0, 35.0, 10, 92.0, 92.0, 105.0, Some(HullClass::Frigate), None, None, false),
+    ship("Colossus", "Vanguard", HullClass::Destroyer, 55.0, 0.0, 15.0, 90.0, 3, 250.0, 250.0, 250.0, Some(HullClass::Fighter), Some(HullClass::Corvette), Some(HullClass::Battleship), false),
+    ship("Guardian", "Vanguard", HullClass::Corvette, 35.0, 20.0, 0.0, 65.0, 11, 150.0, 150.0, 180.0, Some(HullClass::Fighter), Some(HullClass::Frigate), None, false),
+    ship("Imperator", "Vanguard", HullClass::Battleship, 85.0, 0.0, 25.0, 88.0, 5, 510.0, 510.0, 510.0, Some(HullClass::Cruiser), Some(HullClass::Destroyer), None, false),
+    ship("Picket", "Vanguard", HullClass::Fighter, 20.0, 11.0, 0.0, 35.0, 9, 90.0, 90.0, 110.0, Some(HullClass::Corvette), None, None, false),
+    ship("Sentinel", "Vanguard", HullClass::Frigate, 50.0, 30.0, 0.0, 88.0, 12, 220.0, 220.0, 250.0, Some(HullClass::Corvette), Some(HullClass::Fighter), None, false),
+    ship("Sovereign", "Vanguard", HullClass::Cruiser, 75.0, 0.0, 20.0, 83.0, 4, 420.0, 420.0, 420.0, Some(HullClass::Frigate), Some(HullClass::Battleship), None, false),
+    ship("Titan", "Vanguard", HullClass::Frigate, 50.0, 32.0, 0.0, 90.0, 12, 210.0, 210.0, 260.0, Some(HullClass::Cruiser), Some(HullClass::Battleship), None, false),
+    ship("Fang", "Ashkari", HullClass::Fighter, 14.0, 8.0, 0.0, 30.0, 8, 100.0, 70.0, 70.0, Some(HullClass::Frigate), Some(HullClass::Corvette), None, false),
+    ship("Juggernaut", "Ashkari", HullClass::Battleship, 86.0, 50.0, 0.0, 94.0, 6, 525.0, 470.0, 470.0, Some(HullClass::Cruiser), None, None, false),
+    ship("Marauder", "Ashkari", HullClass::Destroyer, 46.0, 26.0, 0.0, 88.0, 7, 300.0, 265.0, 265.0, Some(HullClass::Cruiser), None, None, false),
+    ship("Oblivion", "Ashkari", HullClass::Battleship, 90.0, 55.0, 0.0, 96.0, 24, 450.0, 580.0, 580.0, None, None, None, true),
+    ship("Ravager", "Ashkari", HullClass::Destroyer, 48.0, 25.0, 0.0, 87.0, 8, 280.0, 250.0, 250.0, Some(HullClass::Battleship), None, None, false),
+    ship("Reaper", "Ashkari", HullClass::Battleship, 82.0, 50.0, 0.0, 94.0, 6, 500.0, 450.0, 450.0, Some(HullClass::Destroyer), None, None, false),
+    ship("Talon", "Ashkari", HullClass::Corvette, 28.0, 15.0, 0.0, 55.0, 7, 180.0, 145.0, 145.0, Some(HullClass::Fighter), Some(HullClass::Destroyer), None, false),
+    ship("Viper", "Ashkari", HullClass::Destroyer, 40.0, 22.0, 0.0, 86.0, 6, 260.0, 225.0, 225.0, Some(HullClass::Corvette), None, None, false),
+    ship("Arc", "Synthara", HullClass::Corvette, 20.0, 0.0, 4.0, 55.0, 2, 150.0, 180.0, 150.0, Some(HullClass::Fighter), Some(HullClass::Corvette), None, false),
+    ship("Lattice", "Synthara", HullClass::Corvette, 22.0, 0.0, 5.0, 57.0, 2, 160.0, 180.0, 160.0, Some(HullClass::Frigate), None, None, false),
+    ship("Monolith", "Synthara", HullClass::Frigate, 35.0, 0.0, 10.0, 80.0, 1, 225.0, 260.0, 225.0, Some(HullClass::Cruiser), Some(HullClass::Battleship), None, false),
+    ship("Nexus", "Synthara", HullClass::Corvette, 22.0, 0.0, 7.0, 57.0, 2, 155.0, 180.0, 155.0, Some(HullClass::Destroyer), None, None, false),
+    ship("Obelisk", "Synthara", HullClass::Cruiser, 57.0, 0.0, 20.0, 92.0, 2, 400.0, 440.0, 400.0, Some(HullClass::Battleship), Some(HullClass::Cruiser), None, false),
+    ship("Pulse", "Synthara", HullClass::Fighter, 12.0, 0.0, 2.0, 39.0, 1, 95.0, 125.0, 95.0, Some(HullClass::Corvette), Some(HullClass::Frigate), None, false),
+    ship("Singularity", "Synthara", HullClass::Cruiser, 57.0, 0.0, 19.0, 92.0, 1, 410.0, 450.0, 410.0, Some(HullClass::Destroyer), None, None, false),
 ];
 
 const fn ship(
     name: &'static str,
     faction: &'static str,
-    class: Class,
+    class: HullClass,
     armor: f64,
     damage: f64,
     emp_damage: f64,
@@ -115,12 +109,10 @@ const fn ship(
     cost_m: f64,
     cost_c: f64,
     cost_e: f64,
-    t1: Option<Class>,
-    t2: Option<Class>,
-    t3: Option<Class>,
+    t1: Option<HullClass>,
+    t2: Option<HullClass>,
+    t3: Option<HullClass>,
     cloak: bool,
-    is_imperator: bool,
-    is_oblivion: bool,
 ) -> ShipDef {
     ShipDef {
         name,
@@ -138,44 +130,46 @@ const fn ship(
         t2,
         t3,
         cloak,
-        is_imperator,
-        is_oblivion,
     }
 }
 
-const ARCH_NAMES: [&str; N_ARCH] = [
-    "VG Sentinel",
-    "VG Centurion",
-    "VG Guardian",
-    "VG 4Imp+Sentinel",
-    "VG 4Imp+Sent+Cent",
-    "VG 4Imp+Sent+Guard",
-    "VG all mediums",
-    "VG Sovereign",
-    "VG combined",
-    "Ash Fang swarm",
-    "Ash lights mix",
-    "Ash Fang+Oblivion",
-    "Ash balanced",
-    "Ash Marauder",
-    "Ash mediums",
-    "Syn Pulse swarm",
-    "Syn light EMP",
-    "Syn Pulse+Oracle",
-    "Syn balanced",
-    "Syn heavy EMP",
-    "Syn Oracle",
-    "VG Picket swarm",
-    "VG Picket+Sentinel",
-    "Ash Juggernaut",
-    "Syn Lattice swarm",
+pub const ARCH_NAMES: [&str; N_ARCH] = [
+    // Vanguard (0..8)
+    "VG Titan (Frigate line)",
+    "VG Guardian (Corvette)",
+    "VG Sentinel (Frigate)",
+    "VG Centurion (Fighter)",
+    "VG Picket (Screen)",
+    "VG Colossus/Sov (EMP)",
+    "VG Balanced Warfleet",
+    "VG Heavy Armada",
+    // Ashkari (8..16)
+    "Ash Reaper (Battleship)",
+    "Ash Juggernaut (Heavy)",
+    "Ash Viper (Destroyer)",
+    "Ash Marauder (Line)",
+    "Ash Ravager (Capital-hunt)",
+    "Ash Talon (Corvette)",
+    "Ash Fang (Fighter rush)",
+    "Ash Combined Raid",
+    // Synthara (16..22)
+    "Syn Pulse (Fighter EMP)",
+    "Syn Arc/Lattice (Screen)",
+    "Syn Nexus (Destroyer-lock)",
+    "Syn Monolith (Frigate EMP)",
+    "Syn Obelisk/Sing (Cruiser)",
+    "Syn Full EMP Fleet",
+    // Hybrids / Variants (22..25)
+    "VG Titan+Sentinel Wall",
+    "Ash Reaper+Juggernaut",
+    "Ash Fang+Reaper Blitz",
 ];
 
-const ARCH_FAC: [&str; N_ARCH] = [
-    "Vanguard", "Vanguard", "Vanguard", "Vanguard", "Vanguard", "Vanguard", "Vanguard", "Vanguard", "Vanguard",
-    "Ashkari", "Ashkari", "Ashkari", "Ashkari", "Ashkari", "Ashkari",
+pub const ARCH_FAC: [&str; N_ARCH] = [
+    "Vanguard", "Vanguard", "Vanguard", "Vanguard", "Vanguard", "Vanguard", "Vanguard", "Vanguard",
+    "Ashkari", "Ashkari", "Ashkari", "Ashkari", "Ashkari", "Ashkari", "Ashkari", "Ashkari",
     "Synthara", "Synthara", "Synthara", "Synthara", "Synthara", "Synthara",
-    "Vanguard", "Vanguard", "Ashkari", "Synthara",
+    "Vanguard", "Ashkari", "Ashkari",
 ];
 
 fn buy(counts: &mut [u32; N], idx: usize, spend: f64) {
@@ -183,104 +177,80 @@ fn buy(counts: &mut [u32; N], idx: usize, spend: f64) {
     counts[idx] = n;
 }
 
-fn fleet_total(arch: usize, budget: f64) -> [u32; N] {
+pub fn fleet_total(arch: usize, budget: f64) -> [u32; N] {
     let mut c = [0u32; N];
-    let imp4 = 4.0 * DEFS[VG_IMP].cost();
     match arch {
-        0 => buy(&mut c, VG_SENT, budget),
-        1 => buy(&mut c, VG_CENT, budget),
-        2 => buy(&mut c, VG_GUARD, budget),
-        3 => {
-            c[VG_IMP] = 4;
-            buy(&mut c, VG_SENT, budget - imp4);
-        }
-        4 => {
-            c[VG_IMP] = 4;
-            let rem = budget - imp4;
-            buy(&mut c, VG_SENT, rem * 0.5);
-            buy(&mut c, VG_CENT, rem * 0.5);
-        }
+        // Vanguard
+        0 => buy(&mut c, VAN_TITAN, budget),
+        1 => buy(&mut c, VAN_GUARDIAN, budget),
+        2 => buy(&mut c, VAN_SENTINEL, budget),
+        3 => buy(&mut c, VAN_CENTURION, budget),
+        4 => buy(&mut c, VAN_PICKET, budget),
         5 => {
-            c[VG_IMP] = 4;
-            let rem = budget - imp4;
-            buy(&mut c, VG_SENT, rem * 0.5);
-            buy(&mut c, VG_GUARD, rem * 0.5);
+            buy(&mut c, VAN_COLOSSUS, budget * 0.50);
+            buy(&mut c, VAN_SOVEREIGN, budget * 0.50);
         }
         6 => {
-            buy(&mut c, VG_CENT, budget / 3.0);
-            buy(&mut c, VG_GUARD, budget / 3.0);
-            buy(&mut c, VG_SENT, budget / 3.0);
+            buy(&mut c, VAN_TITAN, budget * 0.40);
+            buy(&mut c, VAN_GUARDIAN, budget * 0.30);
+            buy(&mut c, VAN_CENTURION, budget * 0.30);
         }
-        7 => buy(&mut c, VG_SOV, budget),
-        8 => {
-            c[VG_IMP] = 4;
-            let rem = budget - imp4;
-            buy(&mut c, VG_SENT, rem * 0.40);
-            buy(&mut c, VG_CENT, rem * 0.30);
-            buy(&mut c, VG_SOV, rem * 0.30);
+        7 => {
+            buy(&mut c, VAN_TITAN, budget * 0.35);
+            buy(&mut c, VAN_SENTINEL, budget * 0.25);
+            buy(&mut c, VAN_IMPERATOR, budget * 0.20);
+            buy(&mut c, VAN_COLOSSUS, budget * 0.20);
         }
-        9 => buy(&mut c, ASH_FANG, budget),
-        10 => {
-            buy(&mut c, ASH_FANG, budget * 0.50);
-            buy(&mut c, ASH_TALON, budget * 0.25);
-            buy(&mut c, ASH_VIPER, budget * 0.25);
+        // Ashkari
+        8 => buy(&mut c, ASH_REAPER, budget),
+        9 => buy(&mut c, ASH_JUGGERNAUT, budget),
+        10 => buy(&mut c, ASH_VIPER, budget),
+        11 => buy(&mut c, ASH_MARAUDER, budget),
+        12 => buy(&mut c, ASH_RAVAGER, budget),
+        13 => buy(&mut c, ASH_TALON, budget),
+        14 => buy(&mut c, ASH_FANG, budget),
+        15 => {
+            buy(&mut c, ASH_REAPER, budget * 0.35);
+            buy(&mut c, ASH_JUGGERNAUT, budget * 0.25);
+            buy(&mut c, ASH_VIPER, budget * 0.20);
+            buy(&mut c, ASH_TALON, budget * 0.20);
         }
-        11 => {
-            buy(&mut c, ASH_FANG, budget * 2.0 / 3.0);
-            buy(&mut c, ASH_OBL, budget / 3.0);
-        }
-        12 => {
-            buy(&mut c, ASH_FANG, budget * 0.30);
-            buy(&mut c, ASH_TALON, budget * 0.10);
-            buy(&mut c, ASH_VIPER, budget * 0.10);
-            buy(&mut c, ASH_MAR, budget * 0.20);
-            buy(&mut c, ASH_REAP, budget * 0.20);
-            buy(&mut c, ASH_OBL, budget * 0.10);
-        }
-        13 => buy(&mut c, ASH_MAR, budget),
-        14 => {
-            buy(&mut c, ASH_RAV, budget / 3.0);
-            buy(&mut c, ASH_MAR, budget / 3.0);
-            buy(&mut c, ASH_REAP, budget / 3.0);
-        }
-        15 => buy(&mut c, SYN_PULSE, budget),
-        16 => {
-            buy(&mut c, SYN_PULSE, budget * 0.50);
-            buy(&mut c, SYN_ARC, budget * 0.25);
-            buy(&mut c, SYN_NEX, budget * 0.25);
-        }
+        // Synthara
+        16 => buy(&mut c, SYN_PULSE, budget),
         17 => {
-            buy(&mut c, SYN_PULSE, budget * 2.0 / 3.0);
-            buy(&mut c, SYN_ORA, budget / 3.0);
+            buy(&mut c, SYN_ARC, budget * 0.50);
+            buy(&mut c, SYN_LATTICE, budget * 0.50);
         }
-        18 => {
-            buy(&mut c, SYN_PULSE, budget * 0.30);
-            buy(&mut c, SYN_ARC, budget * 0.10);
-            buy(&mut c, SYN_NEX, budget * 0.10);
-            buy(&mut c, SYN_MONO, budget * 0.15);
-            buy(&mut c, SYN_OBEL, budget * 0.15);
-            buy(&mut c, SYN_SING, budget * 0.10);
-            buy(&mut c, SYN_ORA, budget * 0.10);
+        18 => buy(&mut c, SYN_NEXUS, budget),
+        19 => buy(&mut c, SYN_MONOLITH, budget),
+        20 => {
+            buy(&mut c, SYN_OBELISK, budget * 0.50);
+            buy(&mut c, SYN_SINGULARITY, budget * 0.50);
         }
-        19 => {
-            buy(&mut c, SYN_MONO, budget / 3.0);
-            buy(&mut c, SYN_OBEL, budget / 3.0);
-            buy(&mut c, SYN_SING, budget / 3.0);
+        21 => {
+            buy(&mut c, SYN_PULSE, budget * 0.25);
+            buy(&mut c, SYN_LATTICE, budget * 0.25);
+            buy(&mut c, SYN_MONOLITH, budget * 0.25);
+            buy(&mut c, SYN_OBELISK, budget * 0.25);
         }
-        20 => buy(&mut c, SYN_ORA, budget),
-        21 => buy(&mut c, VG_PICKET, budget),
+        // Hybrids
         22 => {
-            buy(&mut c, VG_PICKET, budget * 0.5);
-            buy(&mut c, VG_SENT, budget * 0.5);
+            buy(&mut c, VAN_TITAN, budget * 0.50);
+            buy(&mut c, VAN_SENTINEL, budget * 0.50);
         }
-        23 => buy(&mut c, ASH_JUG, budget),
-        _ => buy(&mut c, SYN_LAT, budget),
+        23 => {
+            buy(&mut c, ASH_REAPER, budget * 0.50);
+            buy(&mut c, ASH_JUGGERNAUT, budget * 0.50);
+        }
+        _ => {
+            buy(&mut c, ASH_FANG, budget * 0.40);
+            buy(&mut c, ASH_REAPER, budget * 0.60);
+        }
     }
     c
 }
 
-fn fleet_income(arch: usize) -> [u32; N] {
-    // 10M of 47/31/22 income, spent in the same shares as total-mineral fleets.
+pub fn fleet_income(arch: usize) -> [u32; N] {
     let wallet_m = BUDGET * 0.47;
     let wallet_c = BUDGET * 0.31;
     let wallet_e = BUDGET * 0.22;
@@ -310,7 +280,7 @@ fn fleet_income(arch: usize) -> [u32; N] {
     out
 }
 
-fn value(counts: &[u32; N]) -> f64 {
+pub fn value(counts: &[u32; N]) -> f64 {
     let mut v = 0.0;
     for i in 0..N {
         v += counts[i] as f64 * DEFS[i].cost();
@@ -318,57 +288,22 @@ fn value(counts: &[u32; N]) -> f64 {
     v
 }
 
-/// Python 3 bankers round (ties to even).
-fn py_round(x: f64) -> i64 {
-    if !x.is_finite() {
-        return 0;
-    }
-    let sign = if x < 0.0 { -1.0 } else { 1.0 };
-    let ax = x.abs();
-    let n = ax.floor();
-    let frac = ax - n;
-    let r = if frac > 0.5 {
-        n + 1.0
-    } else if frac < 0.5 {
-        n
-    } else if (n as i64) % 2 == 0 {
-        n
-    } else {
-        n + 1.0
-    };
-    (r * sign) as i64
-}
-
-fn aura(counts: &[u32; N]) -> f64 {
-    (counts[VG_IMP] as f64 * 0.08).min(0.25)
-}
-
 fn collect_targets(
     enemy: &[u32; N],
-    t1: Option<Class>,
-    t2: Option<Class>,
-    t3: Option<Class>,
+    t1: Option<HullClass>,
+    t2: Option<HullClass>,
+    t3: Option<HullClass>,
     round: u32,
 ) -> (Vec<usize>, f64) {
     let cloak_ok = |i: usize| !(round == 1 && DEFS[i].cloak);
     let uncloaked_exist = (0..N).any(|i| enemy[i] > 0 && cloak_ok(i));
     let visible = |i: usize| enemy[i] > 0 && (!uncloaked_exist || cloak_ok(i));
 
-    let matching = |cls: Class| -> Vec<usize> {
+    let matching = |cls: HullClass| -> Vec<usize> {
         let mut v = Vec::new();
         for i in 0..N {
             if visible(i) && DEFS[i].class == cls {
                 v.push(i);
-            }
-        }
-        if cls == Class::Heavy {
-            // SPECIAL is screened until HEAVY is gone.
-            if v.is_empty() {
-                for i in 0..N {
-                    if visible(i) && DEFS[i].class == Class::Special {
-                        v.push(i);
-                    }
-                }
             }
         }
         v
@@ -383,9 +318,8 @@ fn collect_targets(
             }
         }
     }
-    let mut fallback: Vec<usize> = (0..N).filter(|&i| visible(i)).collect();
-    fallback.sort_by_key(|&i| if DEFS[i].class == Class::Special { 1 } else { 0 });
-    (fallback, 1.0)
+    // Listed classes only. Absent or dead classes do not open fire on anyone else.
+    (Vec::new(), 1.0)
 }
 
 fn fire(
@@ -394,42 +328,36 @@ fn fire(
     round: u32,
     atk_c: &mut [u32; N],
     def_c: &mut [u32; N],
-    atk_emp: &mut [bool; N],
-    def_emp: &mut [bool; N],
-    atk_aura_abs: &mut f64,
-    def_aura_abs: &mut f64,
+    atk_emp: &mut [u32; N],
+    def_emp: &mut [u32; N],
 ) {
-    let (own, enemy, own_emp, enemy_emp) = if atk {
-        (&*atk_c, &*def_c, &*atk_emp, &mut *def_emp)
+    let (own_c, enemy_c, own_emp, enemy_emp) = if atk {
+        (&mut *atk_c, &mut *def_c, &mut *atk_emp, &mut *def_emp)
     } else {
-        (&*def_c, &*atk_c, &*def_emp, &mut *atk_emp)
+        (&mut *def_c, &mut *atk_c, &mut *def_emp, &mut *atk_emp)
     };
-    if own[shooter] == 0 || own_emp[shooter] {
+
+    let total_count = own_c[shooter];
+    let stunned_count = own_emp[shooter].min(total_count);
+    let active_count = total_count.saturating_sub(stunned_count);
+    if active_count == 0 {
         return;
     }
+
     let s = &DEFS[shooter];
-    let n = own[shooter] as f64;
-    let (targets, eff) = collect_targets(enemy, s.t1, s.t2, s.t3, round);
+    let (targets, eff) = collect_targets(enemy_c, s.t1, s.t2, s.t3, round);
     if targets.is_empty() {
         return;
     }
 
-    let enemy_aura = if atk { aura(def_c) } else { aura(atk_c) };
-
+    // 1. Kinetic Firepower
     if s.damage > 0.0 {
-        let mut remaining = n * s.damage * eff;
-        let absorbed = remaining * enemy_aura;
-        remaining -= absorbed;
-        if atk {
-            *def_aura_abs += absorbed;
-        } else {
-            *atk_aura_abs += absorbed;
-        }
+        let mut remaining = active_count as f64 * s.damage * eff;
         for &t in &targets {
             if remaining <= 0.0 {
                 break;
             }
-            let live = if atk { def_c[t] } else { atk_c[t] };
+            let live = enemy_c[t];
             if live == 0 {
                 continue;
             }
@@ -442,76 +370,59 @@ fn fire(
                 break;
             }
             let used = killed as f64 * armor;
-            if atk {
-                def_c[t] -= killed;
-            } else {
-                atk_c[t] -= killed;
-            }
+            enemy_c[t] -= killed;
+            enemy_emp[t] = enemy_emp[t].min(enemy_c[t]);
             remaining -= used;
-            if DEFS[t].is_oblivion {
-                let reflected = used * 0.15;
-                let mut sk = ((reflected / s.armor).floor() as u32).min(if atk { atk_c[shooter] } else { def_c[shooter] });
-                if sk == 0 && reflected > s.armor * 0.75 {
-                    sk = 1;
-                }
-                if atk {
-                    atk_c[shooter] = atk_c[shooter].saturating_sub(sk);
-                } else {
-                    def_c[shooter] = def_c[shooter].saturating_sub(sk);
-                }
-            }
         }
     }
 
+    // 2. EMP Disruption (per-ship stun, zero direct damage)
     if s.emp_damage > 0.0 {
+        let mut remaining_shots = active_count as f64 * s.emp_damage * eff;
         for &t in &targets {
-            let live = if atk { def_c[t] } else { atk_c[t] };
-            if live == 0 || enemy_emp[t] {
+            if remaining_shots <= 0.0 {
+                break;
+            }
+            let live = enemy_c[t];
+            let available = live.saturating_sub(enemy_emp[t].min(live));
+            if available == 0 {
                 continue;
             }
-            if DEFS[t].emp_res >= 100.0 {
+            let emp_chance = (0.50 - DEFS[t].emp_res / 100.0).clamp(0.0, 1.0);
+            if emp_chance <= 0.0 {
                 continue;
             }
-            let chance = (0.5 - DEFS[t].emp_res / 100.0).clamp(0.0, 1.0);
-            let expected = py_round(live as f64 * chance);
-            if expected > 0 {
-                enemy_emp[t] = true;
+            let stunned = available.min((remaining_shots * emp_chance) as u32);
+            if stunned == 0 {
+                break;
             }
-            break;
+            enemy_emp[t] += stunned;
+            remaining_shots -= stunned as f64 / emp_chance;
         }
     }
 }
 
-fn simulate(mut atk: [u32; N], mut def: [u32; N], rounds: u32) -> (f64, f64) {
+pub fn simulate(mut atk: [u32; N], mut def: [u32; N], rounds: u32) -> (f64, f64) {
     let atk0 = value(&atk);
     let def0 = value(&def);
     for round in 1..=rounds {
         if value(&atk) <= 0.0 || value(&def) <= 0.0 {
             break;
         }
-        let mut atk_emp = [false; N];
-        let mut def_emp = [false; N];
-        let mut atk_abs = 0.0;
-        let mut def_abs = 0.0;
-        for init in 1u8..=12 {
+        let mut atk_emp = [0u32; N];
+        let mut def_emp = [0u32; N];
+
+        for init in 1u8..=25 {
             for i in 0..N {
                 if DEFS[i].init == init {
-                    fire(i, true, round, &mut atk, &mut def, &mut atk_emp, &mut def_emp, &mut atk_abs, &mut def_abs);
+                    fire(i, true, round, &mut atk, &mut def, &mut atk_emp, &mut def_emp);
                 }
             }
             for i in 0..N {
                 if DEFS[i].init == init {
-                    fire(i, false, round, &mut atk, &mut def, &mut atk_emp, &mut def_emp, &mut atk_abs, &mut def_abs);
+                    fire(i, false, round, &mut atk, &mut def, &mut atk_emp, &mut def_emp);
                 }
             }
-        }
-        if atk_abs > 0.0 && atk[VG_IMP] > 0 {
-            let lost = py_round(atk_abs / DEFS[VG_IMP].armor).max(0) as u32;
-            atk[VG_IMP] = atk[VG_IMP].saturating_sub(lost.min(atk[VG_IMP]));
-        }
-        if def_abs > 0.0 && def[VG_IMP] > 0 {
-            let lost = py_round(def_abs / DEFS[VG_IMP].armor).max(0) as u32;
-            def[VG_IMP] = def[VG_IMP].saturating_sub(lost.min(def[VG_IMP]));
         }
     }
     (atk0 - value(&atk), def0 - value(&def))
@@ -520,7 +431,7 @@ fn simulate(mut atk: [u32; N], mut def: [u32; N], rounds: u32) -> (f64, f64) {
 fn print_matrix(title: &str, fleets: &[[u32; N]; N_ARCH], rounds: u32) {
     println!("\n=== {title}  rounds={rounds}  budget≈{BUDGET:.0} ===");
     println!(
-        "{:<22} {:>10} {:>10} {:>10} {:>10}",
+        "{:<26} {:>10} {:>10} {:>10} {:>10}",
         "archetype", "win%", "loss%", "draw%", "avg net M"
     );
     let mut fac_w = [0u64; 3];
@@ -564,55 +475,14 @@ fn print_matrix(title: &str, fleets: &[[u32; N]; N_ARCH], rounds: u32) {
     rows.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
     for (i, wr, lr, dr, nv) in &rows {
         println!(
-            "{:<22} {:>9.1}% {:>9.1}% {:>9.1}% {:>+10.2}  {}",
+            "{:<26} {:>9.1}% {:>9.1}% {:>9.1}% {:>+10.2}  {}",
             ARCH_NAMES[*i], wr, lr, dr, nv, ARCH_FAC[*i]
         );
     }
     println!("\nFaction attacker win rate (excluding mirrors, ±5% of budget = draw):");
-    for (name, i) in [("Vanguard", 0), ("Ashkari", 1), ("Synthara", 2)] {
+    for (name, i) in [("Ashkari", 1), ("Vanguard", 0), ("Synthara", 2)] {
         let wr = fac_w[i] as f64 / fac_n[i].max(1) as f64 * 100.0;
         println!("  {name:<10} {wr:>5.1}%");
-    }
-}
-
-fn print_head_to_head(fleets: &[[u32; N]; N_ARCH], rounds: u32) {
-    println!("\nSelected 1v1 nets (attacker, millions), rounds={rounds}:");
-    let picks = [3usize, 9, 21, 22, 23, 15, 24];
-    print!("{:<22}", "");
-    for &j in &picks {
-        print!(" {:>14}", ARCH_NAMES[j]);
-    }
-    println!();
-    for &i in &picks {
-        print!("{:<22}", ARCH_NAMES[i]);
-        for &j in &picks {
-            if i == j {
-                print!(" {:>14}", "—");
-                continue;
-            }
-            let (al, dl) = simulate(fleets[i], fleets[j], rounds);
-            print!(" {:>+13.2}m", (dl - al) / 1e6);
-        }
-        println!();
-    }
-}
-
-fn check_vs_fixtures() {
-    println!("check_id\trust_net\tatk_lost\tdef_lost");
-    let cases: [(&str, usize, usize); 8] = [
-        ("VG_SENT vs ASH_FANG", 0, 9),
-        ("VG_4IMP_SENT vs ASH_FANG", 3, 9),
-        ("VG_4IMP_SENT vs SYN_PULSE", 3, 15),
-        ("VG_SENT vs SYN_PULSE", 0, 15),
-        ("ASH_FANG vs VG_SENT", 9, 0),
-        ("ASH_BAL vs VG_4IMP_SC", 12, 4),
-        ("SYN_PULSE vs ASH_FANG", 15, 9),
-        ("VG_GUARD vs SYN_HEAVY", 2, 19),
-    ];
-    let fleets: [[u32; N]; N_ARCH] = core::array::from_fn(|i| fleet_total(i, BUDGET));
-    for (name, a, b) in cases {
-        let (al, dl) = simulate(fleets[a], fleets[b], 1);
-        println!("{name}\t{:.0}\t{:.0}\t{:.0}", dl - al, al, dl);
     }
 }
 
@@ -641,15 +511,9 @@ fn print_cost_mix() {
 }
 
 fn main() {
-    let args: Vec<String> = env::args().collect();
-    if args.iter().any(|a| a == "check") {
-        check_vs_fixtures();
-        return;
-    }
-
     println!("Pegasus live-catalog matchup engine");
-    println!("Source: peg_combat.SHIP_DEFINITIONS  |  kinetic=count*damage*eff  |  EMP=0.5-res/100");
-    println!("Replaced stale Aetheris/gun-scaled EMP engine.");
+    println!("Source: peg_combat.SHIP_DEFINITIONS (Live November 2026)");
+    println!("Kinetic: active_count * damage * eff  |  EMP: active_count * emp_damage * eff (chance: 0.5 - res/100)");
     print_cost_mix();
 
     let total: [[u32; N]; N_ARCH] = core::array::from_fn(|i| fleet_total(i, BUDGET));
@@ -657,12 +521,9 @@ fn main() {
 
     let t0 = Instant::now();
     print_matrix("EQUAL TOTAL MINERALS 10M  (1 round / 1 tick)", &total, 1);
-    print_head_to_head(&total, 1);
-    print_matrix("EQUAL TOTAL MINERALS 10M  (5 rounds)", &total, 5);
-    print_head_to_head(&total, 5);
-    print_matrix("INCOME-LIMITED 47/31/22 wallet of 10M  (1 round)", &income, 1);
-    print_head_to_head(&income, 1);
-    println!("\nElapsed {:?}", t0.elapsed());
+    print_matrix("EQUAL TOTAL MINERALS 10M  (3 rounds)", &total, 3);
+    print_matrix("INCOME-LIMITED 47/31/22 wallet of 10M  (3 rounds)", &income, 3);
+    println!("\nTotal simulation time: {:?}", t0.elapsed());
 }
 
 #[cfg(test)]
@@ -670,33 +531,26 @@ mod tests {
     use super::*;
 
     #[test]
-    fn fang_vs_sentinel_fang_ahead() {
-        let fleets: [[u32; N]; N_ARCH] = core::array::from_fn(|i| fleet_total(i, BUDGET));
-        let (al, dl) = simulate(fleets[0], fleets[9], 1); // Sent attacks Fang
-        let net = dl - al;
-        assert!(net < 0.0, "Sentinel should lose mineral trade into Fang, net={net}");
+    fn reaper_shoots_before_titan() {
+        assert!(DEFS[ASH_REAPER].init < DEFS[VAN_TITAN].init);
     }
 
     #[test]
-    fn four_imp_sent_beats_fang() {
-        let fleets: [[u32; N]; N_ARCH] = core::array::from_fn(|i| fleet_total(i, BUDGET));
-        let (al, dl) = simulate(fleets[3], fleets[9], 1);
-        assert!(dl - al > 0.0);
+    fn reaper_does_not_shoot_a_frigate() {
+        let mut atk = [0u32; N];
+        let mut def = [0u32; N];
+        buy(&mut atk, ASH_REAPER, 1_000_000.0);
+        buy(&mut def, VAN_TITAN, 1_000_000.0);
+        let (al, dl) = simulate(atk, def, 1);
+        // Reaper lists Destroyer only. Titan is a Frigate, so Reaper deals nothing.
+        // Titan lists Battleship second, so Titan does shoot the Reaper.
+        assert_eq!(dl, 0.0, "Reaper must not damage a Frigate, destroyed {dl}");
+        assert!(al > 0.0, "Titan should still fire on the Battleship");
     }
 
     #[test]
-    fn mono_sentinel_stalemates_pulse() {
-        let fleets: [[u32; N]; N_ARCH] = core::array::from_fn(|i| fleet_total(i, BUDGET));
-        let (al, dl) = simulate(fleets[0], fleets[15], 1);
-        assert_eq!(al, 0.0);
-        assert_eq!(dl, 0.0);
-    }
-
-    #[test]
-    fn vanguard_picket_is_light() {
-        assert_eq!(DEFS[VG_PICKET].name, "Picket");
-        assert_eq!(DEFS[VG_PICKET].faction, "Vanguard");
-        assert!(matches!(DEFS[VG_PICKET].class, Class::Light));
-        assert!(DEFS[VG_PICKET].damage > 0.0);
+    fn titan_emp_immune() {
+        let chance = (0.50 - DEFS[VAN_TITAN].emp_res / 100.0).clamp(0.0, 1.0);
+        assert_eq!(chance, 0.0, "Titan 90% EMP resistance makes it immune to EMP stun");
     }
 }

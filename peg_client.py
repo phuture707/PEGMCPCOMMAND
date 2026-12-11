@@ -5,6 +5,7 @@ Connects to https://mcp.pegasus-galaxy.net via Streamable HTTP (JSON-RPC 2.0 / M
 
 import json
 import os
+import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -523,6 +524,36 @@ class PegasusMCPClient:
             "sellAmount": sell_amount,
             "buyResource": buy_resource
         })
+
+    def resolve_planet_id(self, target: str) -> Tuple[str, Optional[Dict[str, Any]]]:
+        """Resolve 'X:Y:Z' coordinates to a planet ID via get_universe_map.
+
+        Raises ValueError if coordinates are given and no planet exists there.
+        If a non-coordinate planet ID is given, returns it as-is (with planet metadata if found).
+        """
+        raw = (target or "").strip()
+        if not raw:
+            raise ValueError("Target planet ID or coordinates cannot be empty")
+
+        is_coords = bool(re.fullmatch(r"\d+:\d+:\d+", raw))
+        umap = self.call_tool("get_universe_map") or {}
+        planets = umap.get("data", []) if isinstance(umap, dict) else []
+
+        if is_coords:
+            for p in planets:
+                if not isinstance(p, dict):
+                    continue
+                p_coords = p.get("coords")
+                if not p_coords and all(k in p for k in ("coordX", "coordY", "coordZ")):
+                    p_coords = f"{p['coordX']}:{p['coordY']}:{p['coordZ']}"
+                if p_coords == raw and p.get("id"):
+                    return str(p["id"]), p
+            raise ValueError(f"No planet found at coordinates '{raw}'")
+
+        for p in planets:
+            if isinstance(p, dict) and p.get("id") == raw:
+                return raw, p
+        return raw, None
 
     def close(self):
         """Close HTTP session."""
