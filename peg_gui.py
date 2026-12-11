@@ -48,6 +48,8 @@ cached_alliance_info: Optional[dict] = None
 cached_alliance_time: float = 0.0
 cached_state: Optional[dict] = None
 cached_state_time: float = 0.0
+incoming_watch_cache: Dict[str, Any] = {"tick": None, "payload": None}
+incoming_watch_lock = threading.Lock()
 cached_attacker_fleets: Optional[dict] = None
 cached_attacker_time: float = 0.0
 cached_scan_payload: Optional[dict] = None
@@ -83,6 +85,176 @@ def _html_payload(standalone: bool) -> Tuple[bytes, bytes]:
     with _html_payload_lock:
         _html_payloads[key] = (raw, gz)
     return raw, gz
+
+
+def _fleet_rows(payload: Any) -> list:
+    if isinstance(payload, list):
+        return [row for row in payload if isinstance(row, dict)]
+    if not isinstance(payload, dict):
+        return []
+    data = payload.get("data", payload)
+    if isinstance(data, list):
+        return [row for row in data if isinstance(row, dict)]
+    if isinstance(data, dict):
+        for key in ("fleets", "incomingFleets", "transitFleets"):
+            rows = data.get(key)
+            if isinstance(rows, list):
+                return [row for row in rows if isinstance(row, dict)]
+    return []
+
+
+def _fleet_text(fleet: Dict[str, Any], *keys: str) -> str:
+    for key in keys:
+        value = fleet.get(key)
+        if value not in (None, ""):
+            return str(value)
+    return ""
+
+
+def _alliance_player_ids(alliance: Optional[dict]) -> set:
+    if not isinstance(alliance, dict):
+        return set()
+    members = alliance.get("members") or []
+    found = set()
+    if isinstance(members, dict):
+        found.update(str(key) for key in members.keys())
+        for value in members.values():
+            if isinstance(value, dict):
+                pid = value.get("playerId") or value.get("id")
+                if pid:
+                    found.add(str(pid))
+    elif isinstance(members, list):
+        for member in members:
+            if isinstance(member, dict):
+                pid = member.get("playerId") or member.get("id")
+                if pid:
+                    found.add(str(pid))
+            elif member:
+                found.add(str(member))
+    return found
+
+
+def classify_incoming(
+    fleets: list,
+    my_planet_id: str,
+    my_coords: str,
+    my_player_id: str,
+    ally_player_ids: set,
+    my_alliance_id: str = "",
+) -> Dict[str, Any]:
+    """Flag hostile and allied inbound fleets at home, plus any other galaxy inbound."""
+    hostile = 0
+    ally = 0
+    galaxy = 0
+    seen = set()
+    my_planet_id = str(my_planet_id or "")
+    my_coords = str(my_coords or "")
+    my_player_id = str(my_player_id or "")
+    my_alliance_id = str(my_alliance_id or "")
+    for fleet in fleets:
+        if not isinstance(fleet, dict):
+            continue
+        fleet_id = _fleet_text(fleet, "id", "fleetId")
+        if fleet_id and fleet_id in seen:
+            continue
+        if fleet_id:
+            seen.add(fleet_id)
+        status = _fleet_text(fleet, "status").lower()
+        mission = _fleet_text(fleet, "mission", "missionType").lower()
+        if any(word in status for word in ("dock", "orbit", "station")):
+            continue
+        if "return" in status or mission in ("return", "returning"):
+            continue
+        owner = _fleet_text(fleet, "playerId", "ownerPlayerId", "ownerId", "fromPlayerId")
+        if owner and owner == my_player_id:
+            continue
+        owner_alliance = _fleet_text(fleet, "allianceId", "ownerAllianceId")
+        target = _fleet_text(fleet, "targetPlanetId", "destinationPlanetId", "toPlanetId", "targetId")
+        target_coords = _fleet_text(fleet, "targetCoords", "destinationCoords", "toCoords", "coords")
+        aimed_here = (my_planet_id and target == my_planet_id) or (my_coords and target_coords == my_coords)
+        if fleet.get("_homeList") and not target and not target_coords:
+            aimed_here = True
+        is_ally = (owner and owner in ally_player_ids) or (my_alliance_id and owner_alliance == my_alliance_id)
+        hostile_mission = mission in ("attack", "blockade", "break_blockade")
+        if fleet.get("_galaxyList"):
+            galaxy += 1
+        if not aimed_here:
+            continue
+        if is_ally and not hostile_mission:
+            ally += 1
+        else:
+            hostile += 1
+    return {
+        "hostile": hostile > 0,
+        "ally": ally > 0,
+        "galaxy": galaxy > 0,
+        "hostileCount": hostile,
+        "allyCount": ally,
+        "galaxyCount": galaxy,
+    }
+
+
+def incoming_watch() -> Dict[str, Any]:
+    """Read galaxy and planet fleet lists once per game tick."""
+    global cached_alliance_info, cached_alliance_time
+    tick_resp = mcp_client.get_tick_info() or {}
+    tick_data = tick_resp.get("data", {}) if isinstance(tick_resp, dict) else {}
+    tick = tick_data.get("tick")
+    if tick is None:
+        return {"success": False, "error": "Tick unavailable"}
+    with incoming_watch_lock:
+        if tick is not None and incoming_watch_cache.get("tick") == tick and incoming_watch_cache.get("payload"):
+            cached = dict(incoming_watch_cache["payload"])
+            cached["cached"] = True
+            return cached
+
+    planet_resp = mcp_client.get_planet_status() or {}
+    planet = planet_resp.get("data", {}) if isinstance(planet_resp, dict) else {}
+    now = time.time()
+    if not cached_alliance_info or (now - cached_alliance_time) > 300:
+        try:
+            cached_alliance_info = mcp_client.get_user_alliance()
+            cached_alliance_time = now
+        except Exception:
+            cached_alliance_info = cached_alliance_info or None
+    alliance = cached_alliance_info or {}
+    activity = mcp_client.get_planet_fleet_activity() or {}
+    galaxy_id = str(planet.get("galaxyId") or "")
+    galaxy = mcp_client.get_galaxy_fleets(galaxy_id) if galaxy_id else {}
+    home_rows = []
+    for row in _fleet_rows(activity):
+        marked = dict(row)
+        marked["_homeList"] = True
+        home_rows.append(marked)
+    galaxy_rows = []
+    for row in _fleet_rows(galaxy):
+        marked = dict(row)
+        marked["_galaxyList"] = True
+        galaxy_rows.append(marked)
+    identity = (
+        str(planet.get("id") or ""),
+        str(planet.get("coords") or ""),
+        str(planet.get("playerId") or ""),
+        _alliance_player_ids(alliance),
+        str(alliance.get("id") or ""),
+    )
+    home_flags = classify_incoming(home_rows, *identity)
+    galaxy_flags = classify_incoming(galaxy_rows, *identity)
+    payload = {
+        "success": True,
+        "tick": tick,
+        "cached": False,
+        "hostile": home_flags["hostile"] or galaxy_flags["hostile"],
+        "ally": home_flags["ally"] or galaxy_flags["ally"],
+        "galaxy": galaxy_flags["galaxy"],
+        "hostileCount": home_flags["hostileCount"] + galaxy_flags["hostileCount"],
+        "allyCount": home_flags["allyCount"] + galaxy_flags["allyCount"],
+        "galaxyCount": galaxy_flags["galaxyCount"],
+    }
+    with incoming_watch_lock:
+        incoming_watch_cache["tick"] = tick
+        incoming_watch_cache["payload"] = payload
+    return payload
 
 
 def get_bot_status() -> Dict[str, Any]:
@@ -320,6 +492,13 @@ class PegasusHandler(BaseHTTPRequestHandler):
                 self._send_bytes(gz, "text/html; charset=utf-8", encoding="gzip", cache_control="public, max-age=60")
             else:
                 self._send_bytes(raw, "text/html; charset=utf-8", cache_control="public, max-age=60")
+            return
+
+        if url_path == "/api/incoming_watch":
+            try:
+                self._send_json(incoming_watch())
+            except Exception as e:
+                self._send_json({"success": False, "error": str(e)}, status=500)
             return
 
         if url_path == "/api/state":
@@ -3078,6 +3257,18 @@ HTML_CONTENT = r"""<!DOCTYPE html>
       font-size: 0.85rem;
     }
     .pin-btn.pinned { color: var(--yellow); border-color: rgba(250,204,21,0.45); }
+    .inc-flag {
+      font-size: 0.68rem;
+      font-family: var(--font-mono);
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      border-radius: 4px;
+      padding: 0.12rem 0.38rem;
+      vertical-align: middle;
+    }
+    .inc-flag.hostile { color: #fca5a5; border: 1px solid rgba(248,113,113,0.75); background: rgba(239,68,68,0.18); }
+    .inc-flag.ally { color: #86efac; border: 1px solid rgba(34,197,94,0.7); background: rgba(16,185,129,0.16); }
+    .inc-flag.galaxy { color: #fcd34d; border: 1px solid rgba(245,158,11,0.75); background: rgba(245,158,11,0.16); }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {
         animation: none !important;
@@ -3098,6 +3289,7 @@ HTML_CONTENT = r"""<!DOCTYPE html>
           <div style="font-family: var(--font-display); font-size: 1.15rem; font-weight: 800; letter-spacing: 0.08em; color: var(--text-bright); text-transform: uppercase; display: flex; align-items: center; gap: 0.4rem;">
             <span>⚔️ Interstellar Battle Simulator</span>
             <span style="font-size: 0.68rem; font-family: var(--font-mono); color: var(--cyan); border: 1px solid rgba(0, 229, 255, 0.45); background: rgba(0, 229, 255, 0.1); border-radius: 4px; padding: 0.1rem 0.35rem; vertical-align: middle;">v0.62</span>
+            <span id="standalone-inc-flags" style="display: inline-flex; gap: 0.3rem; align-items: center;"></span>
           </div>
           <!-- MCP Enhanced Mode Indicator (Inline next to Interstellar Battle Simulator text) -->
           <span class="badge" style="background: rgba(16,185,129,0.2); color: #86efac; border: 1.5px solid rgba(16,185,129,0.7); font-family: var(--font-mono); font-size: 0.76rem; font-weight: 800; border-radius: 9999px; padding: 0.25rem 0.7rem; display: inline-flex; align-items: center; gap: 0.4rem; text-transform: uppercase; letter-spacing: 0.04em; box-shadow: 0 0 12px rgba(16,185,129,0.35);" title="MCP Enhanced Mode is active! Live game state, empire fleets, PDS garrison, and scan browser are connected.">
@@ -3148,7 +3340,7 @@ HTML_CONTENT = r"""<!DOCTYPE html>
     <div class="brand">
       <div class="logo-icon">🪐</div>
       <div>
-        <h1>Pegasus Galaxy <span style="font-size: 0.72rem; font-family: var(--font-mono); color: var(--cyan); border: 1px solid rgba(0, 229, 255, 0.45); background: rgba(0, 229, 255, 0.1); border-radius: 4px; padding: 0.15rem 0.45rem; vertical-align: middle; margin-left: 0.4rem; font-weight: 500; letter-spacing: 0.05em;">v0.62</span></h1>
+        <h1>Pegasus Galaxy <span style="font-size: 0.72rem; font-family: var(--font-mono); color: var(--cyan); border: 1px solid rgba(0, 229, 255, 0.45); background: rgba(0, 229, 255, 0.1); border-radius: 4px; padding: 0.15rem 0.45rem; vertical-align: middle; margin-left: 0.4rem; font-weight: 500; letter-spacing: 0.05em;">v0.62</span><span id="header-inc-flags" style="display: inline-flex; gap: 0.3rem; margin-left: 0.35rem; vertical-align: middle;"></span></h1>
         <div class="subtitle">Autonomous AI Agent & Human Command Hub</div>
       </div>
     </div>
@@ -5437,6 +5629,27 @@ HTML_CONTENT = r"""<!DOCTYPE html>
   });
 
   // --- Telemetry & Dashboard ---
+  function renderIncomingFlags(data) {
+    const html = [
+      data && data.hostile ? '<span class="inc-flag hostile" title="Hostile fleet inbound to your planet">HOSTILE</span>' : '',
+      data && data.ally ? '<span class="inc-flag ally" title="Allied fleet inbound to your planet">ALLY</span>' : '',
+      data && data.galaxy ? '<span class="inc-flag galaxy" title="A fleet is inbound somewhere in your galaxy">GAL INC</span>' : ''
+    ].join('');
+    ['header-inc-flags', 'standalone-inc-flags'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.innerHTML = html;
+    });
+  }
+
+  async function refreshIncomingFlags() {
+    try {
+      const res = await fetch('/api/incoming_watch');
+      const data = await res.json();
+      if (!data.success) return;
+      renderIncomingFlags(data);
+    } catch (e) {}
+  }
+
   async function refreshDashboard(force) {
     if (!force && !pageIsVisible()) return;
     try {
@@ -5452,6 +5665,7 @@ HTML_CONTENT = r"""<!DOCTYPE html>
       // Header tick
       currentTick = tick.tick || summary.tick || currentTick;
       document.getElementById('header-tick').textContent = currentTick || '---';
+      refreshIncomingFlags();
       document.getElementById('header-countdown').textContent = tick.nextTickIn || summary.nextTickIn || '---';
       renderQuotaMeters();
 
@@ -8174,6 +8388,12 @@ HTML_CONTENT = r"""<!DOCTYPE html>
       window.location.pathname.startsWith('/battlecalc') ||
       window.location.search.includes('calc=1') ||
       window.location.search.includes('mode=calc');
+
+    refreshIncomingFlags();
+    setInterval(() => {
+      if (!pageIsVisible()) return;
+      refreshIncomingFlags();
+    }, 60000);
 
     if (isStandalone) {
       initStandaloneCombatSimulator();
