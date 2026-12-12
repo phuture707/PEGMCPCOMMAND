@@ -1,8 +1,8 @@
-# 🌌 Pegasus Galaxy MCP Suite v0.62 — Web GUI, Bot Engine, Combat Simulator & CLI Inspector
+# 🌌 Pegasus Galaxy MCP Suite v0.65 — Web GUI, Bot Engine, Combat Simulator & CLI Inspector
 
 A production-ready Python client, interactive web control dashboard, multi-fleet battle simulator, and autonomous bot suite for [Pegasus Galaxy](https://pegasus-galaxy.net/mcp), connected via Model Context Protocol (MCP 2025-03-26 Streamable HTTP).
 
-[![Suite Version](https://img.shields.io/badge/Version-0.6-orange)](https://github.com/phuture707/PEGMCPCOMMAND)
+[![Suite Version](https://img.shields.io/badge/Version-0.65-orange)](https://github.com/phuture707/PEGMCPCOMMAND)
 [![GitHub Repository](https://img.shields.io/badge/GitHub-phuture707%2FPEGMCPCOMMAND-blue?logo=github)](https://github.com/phuture707/PEGMCPCOMMAND)
 [![Platform](https://img.shields.io/badge/Platform-macOS%20%7C%20Linux%20%7C%20Windows-blueviolet)](https://github.com/phuture707/PEGMCPCOMMAND)
 [![MCP Version](https://img.shields.io/badge/MCP-2025--03--26-cyan)](https://pegasus-galaxy.net/mcp)
@@ -24,6 +24,10 @@ You can run everything **100% locally** on your personal computer (macOS, Window
 3. **Deploy to a VPS only when you want to**: A remote VPS is completely optional — you only need it if you want the bot to continue advancing your empire 24/7 while your desktop computer is powered off or asleep.
 
 ---
+
+## ⚡ What's New in v0.65
+
+- **Coordinates on every command**: `1:1:3` is accepted wherever a tool wants a planet id (`launch_fleet`, `launch_fleet_preview`, `perform_scan`). `1:1` or `1:1:3` is accepted for `get_galaxy_fleets` (`galaxy-1-1`) and for `perform_wave_scan` sector X/Y.
 
 ## ⚡ What's New in v0.62
 

@@ -1956,7 +1956,7 @@ HTML_CONTENT = r"""<!DOCTYPE html>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Pegasus Galaxy v0.62 • MCP Control Hub</title>
+  <title>Pegasus Galaxy v0.65 • MCP Control Hub</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;800;900&family=Rajdhani:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" onload="this.onload=null;this.rel='stylesheet'">
@@ -3288,7 +3288,7 @@ HTML_CONTENT = r"""<!DOCTYPE html>
         <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
           <div style="font-family: var(--font-display); font-size: 1.15rem; font-weight: 800; letter-spacing: 0.08em; color: var(--text-bright); text-transform: uppercase; display: flex; align-items: center; gap: 0.4rem;">
             <span>⚔️ Interstellar Battle Simulator</span>
-            <span style="font-size: 0.68rem; font-family: var(--font-mono); color: var(--cyan); border: 1px solid rgba(0, 229, 255, 0.45); background: rgba(0, 229, 255, 0.1); border-radius: 4px; padding: 0.1rem 0.35rem; vertical-align: middle;">v0.62</span>
+            <span style="font-size: 0.68rem; font-family: var(--font-mono); color: var(--cyan); border: 1px solid rgba(0, 229, 255, 0.45); background: rgba(0, 229, 255, 0.1); border-radius: 4px; padding: 0.1rem 0.35rem; vertical-align: middle;">v0.65</span>
             <span id="standalone-inc-flags" style="display: inline-flex; gap: 0.3rem; align-items: center;"></span>
           </div>
           <!-- MCP Enhanced Mode Indicator (Inline next to Interstellar Battle Simulator text) -->
@@ -3340,7 +3340,7 @@ HTML_CONTENT = r"""<!DOCTYPE html>
     <div class="brand">
       <div class="logo-icon">🪐</div>
       <div>
-        <h1>Pegasus Galaxy <span style="font-size: 0.72rem; font-family: var(--font-mono); color: var(--cyan); border: 1px solid rgba(0, 229, 255, 0.45); background: rgba(0, 229, 255, 0.1); border-radius: 4px; padding: 0.15rem 0.45rem; vertical-align: middle; margin-left: 0.4rem; font-weight: 500; letter-spacing: 0.05em;">v0.62</span><span id="header-inc-flags" style="display: inline-flex; gap: 0.3rem; margin-left: 0.35rem; vertical-align: middle;"></span></h1>
+        <h1>Pegasus Galaxy <span style="font-size: 0.72rem; font-family: var(--font-mono); color: var(--cyan); border: 1px solid rgba(0, 229, 255, 0.45); background: rgba(0, 229, 255, 0.1); border-radius: 4px; padding: 0.15rem 0.45rem; vertical-align: middle; margin-left: 0.4rem; font-weight: 500; letter-spacing: 0.05em;">v0.65</span><span id="header-inc-flags" style="display: inline-flex; gap: 0.3rem; margin-left: 0.35rem; vertical-align: middle;"></span></h1>
         <div class="subtitle">Autonomous AI Agent & Human Command Hub</div>
       </div>
     </div>
@@ -3969,6 +3969,39 @@ HTML_CONTENT = r"""<!DOCTYPE html>
             <span>🔬 <strong>Auto-Research Technologies</strong> (Researches prioritized tech tree)</span>
           </label>
           <label style="display: flex; align-items: center; gap: 0.6rem; cursor: pointer;">
+            <input type="checkbox" id="cfg-auto-population" style="width: 18px; height: 18px; accent-color: var(--cyan);">
+            <span>👥 <strong>Auto-Assign Population</strong> (Uses one action when the split changes)</span>
+          </label>
+          <div id="cfg-population-box" style="margin-left: 1.7rem; display: flex; flex-direction: column; gap: 0.55rem;">
+            <div class="form-group" style="margin-bottom: 0;">
+              <label class="form-label" style="font-size: 0.75rem;">How to assign</label>
+              <select id="cfg-population-mode" class="form-control" onchange="togglePopulationMode()">
+                <option value="shares">Set a headcount for each job</option>
+                <option value="add">Each tick, add unassigned people to one job</option>
+              </select>
+            </div>
+            <div style="font-size: 0.72rem; color: var(--text-dim); line-height: 1.35;">
+              Housing can grow later. The bot only places people who exist this tick. If these numbers add up to more than your current population, they are scaled down. Spare people stay unassigned.
+            </div>
+            <div id="cfg-population-shares" style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.4rem;">
+              <label style="font-size: 0.72rem; color: var(--text-dim);">Miners<input type="number" id="cfg-pop-miners" class="form-control" min="0" value="40"></label>
+              <label style="font-size: 0.72rem; color: var(--text-dim);">Researchers<input type="number" id="cfg-pop-researchers" class="form-control" min="0" value="20"></label>
+              <label style="font-size: 0.72rem; color: var(--text-dim);">Builders<input type="number" id="cfg-pop-builders" class="form-control" min="0" value="20"></label>
+              <label style="font-size: 0.72rem; color: var(--text-dim);">Shipwrights<input type="number" id="cfg-pop-shipwrights" class="form-control" min="0" value="10"></label>
+              <label style="font-size: 0.72rem; color: var(--text-dim);">Soldiers<input type="number" id="cfg-pop-soldiers" class="form-control" min="0" value="10"></label>
+            </div>
+            <div id="cfg-population-add" style="display: none;" class="form-group">
+              <label class="form-label" style="font-size: 0.75rem;">Add unassigned people to</label>
+              <select id="cfg-population-add-role" class="form-control">
+                <option value="miners">Miners</option>
+                <option value="researchers">Researchers</option>
+                <option value="builders">Builders</option>
+                <option value="shipwrights">Shipwrights</option>
+                <option value="soldiers">Soldiers</option>
+              </select>
+            </div>
+          </div>
+          <label style="display: flex; align-items: center; gap: 0.6rem; cursor: pointer;">
             <input type="checkbox" id="cfg-dry-run" style="width: 18px; height: 18px; accent-color: var(--yellow);">
             <span style="color: var(--yellow);">🔍 <strong>Dry-Run Mode</strong> (Simulate decisions without spending quota)</span>
           </label>
@@ -4099,6 +4132,7 @@ HTML_CONTENT = r"""<!DOCTYPE html>
             <option value="interval_24">⏱️ Every 24 Ticks (Every 12 hours)</option>
             <option value="custom_interval">⏱️ Custom Interval (Every N Ticks)</option>
             <option value="specific_tick">📅 At Specific Game Tick (Once)</option>
+            <option value="when_home">🏠 When this fleet is home (once, no tick needed)</option>
           </select>
         </div>
 
@@ -4790,7 +4824,7 @@ HTML_CONTENT = r"""<!DOCTYPE html>
 
   <!-- Footer -->
   <footer style="text-align: center; padding: 1.5rem 0 2rem; color: var(--text-dim); font-size: 0.78rem; font-family: var(--font-mono); border-top: 1px solid rgba(255,255,255,0.06); margin-top: 2rem;">
-    <div>🌌 Pegasus Galaxy MCP Suite <strong style="color: var(--cyan);">v0.62</strong> • Cross-Platform (macOS / Linux / Windows)</div>
+    <div>🌌 Pegasus Galaxy MCP Suite <strong style="color: var(--cyan);">v0.65</strong> • Cross-Platform (macOS / Linux / Windows)</div>
     <div style="margin-top: 0.35rem;">GitHub: <a href="https://github.com/phuture707/PEGMCPCOMMAND" target="_blank" style="color: var(--cyan); text-decoration: none;">phuture707/PEGMCPCOMMAND</a> • 67 Live MCP Tools • Streamable HTTP</div>
   </footer>
 </div>
@@ -6986,7 +7020,7 @@ HTML_CONTENT = r"""<!DOCTYPE html>
     const tickEl = document.getElementById('bot-custom-tick-val');
     if (schedEl && schedEl.value === 'specific_tick' && tickEl) {
       tickEl.value = nf.returnsAt;
-      showToast(`Suggested Tick ${nf.returnsAt} (when ${nf.name || 'fleet'} returns)`);
+      showToast(`Suggested Tick ${nf.returnsAt}. Or choose When this fleet is home and skip the tick.`);
     }
   }
 
@@ -7390,6 +7424,10 @@ HTML_CONTENT = r"""<!DOCTYPE html>
       customVal.value = (currentTick ? currentTick + 1 : 600);
       btnIcon.textContent = '📅';
       btnText.textContent = 'Schedule at Specific Tick';
+    } else if (val === 'when_home') {
+      customGroup.style.display = 'none';
+      btnIcon.textContent = '🏠';
+      btnText.textContent = 'Send when fleet is home';
     } else {
       customGroup.style.display = 'none';
       if (val === 'run_now') {
@@ -7517,6 +7555,20 @@ HTML_CONTENT = r"""<!DOCTYPE html>
     } else if (schedMode === 'specific_tick') {
       schedType = 'specific_tick';
       targetTick = parseInt(document.getElementById('bot-custom-tick-val').value) || (currentTick + 1);
+    } else if (schedMode === 'when_home') {
+      if (tool !== 'launch_fleet') {
+        showToast('When fleet is home only works with launch_fleet');
+        return;
+      }
+      if (!args.fleetId) {
+        showToast('Pick a named fleet. A returning fleet can be chosen before it docks.');
+        return;
+      }
+      if (!args.targetPlanetId) {
+        showToast('Enter the target coordinates or planet');
+        return;
+      }
+      schedType = 'when_home';
     }
 
     const task = {
@@ -7552,6 +7604,10 @@ HTML_CONTENT = r"""<!DOCTYPE html>
   function formatScheduleDescription(task) {
     if (task.schedule_type === 'every_tick') return 'Every Tick (~30m)';
     if (task.schedule_type === 'specific_tick') return `Once at Tick ${task.target_tick}`;
+    if (task.schedule_type === 'when_home') {
+      const target = (task.arguments && task.arguments.targetPlanetId) || 'coords';
+      return `When fleet is home → ${target}`;
+    }
     const n = task.interval_ticks || 1;
     const hours = (n * 0.5);
     return `Every ${n} Tick${n > 1 ? 's' : ''} (${hours}h)`;
@@ -7986,6 +8042,16 @@ HTML_CONTENT = r"""<!DOCTYPE html>
     document.getElementById('cfg-auto-repair').checked = c.auto_repair_pds ?? true;
     document.getElementById('cfg-auto-construct').checked = c.auto_construct ?? true;
     document.getElementById('cfg-auto-research').checked = c.auto_research ?? true;
+    document.getElementById('cfg-auto-population').checked = !!c.auto_population;
+    const shares = c.population_shares || {};
+    document.getElementById('cfg-pop-miners').value = shares.miners ?? 40;
+    document.getElementById('cfg-pop-researchers').value = shares.researchers ?? 20;
+    document.getElementById('cfg-pop-builders').value = shares.builders ?? 20;
+    document.getElementById('cfg-pop-shipwrights').value = shares.shipwrights ?? 10;
+    document.getElementById('cfg-pop-soldiers').value = shares.soldiers ?? 10;
+    document.getElementById('cfg-population-mode').value = c.population_mode === 'add' ? 'add' : 'shares';
+    document.getElementById('cfg-population-add-role').value = c.population_add_role || 'miners';
+    togglePopulationMode();
     document.getElementById('cfg-dry-run').checked = c.dry_run ?? false;
     document.getElementById('cfg-max-actions').value = c.max_actions_per_tick || 8;
 
@@ -8089,6 +8155,14 @@ HTML_CONTENT = r"""<!DOCTYPE html>
     }
   }
 
+  function togglePopulationMode() {
+    const addMode = document.getElementById('cfg-population-mode')?.value === 'add';
+    const shares = document.getElementById('cfg-population-shares');
+    const addBox = document.getElementById('cfg-population-add');
+    if (shares) shares.style.display = addMode ? 'none' : 'grid';
+    if (addBox) addBox.style.display = addMode ? 'block' : 'none';
+  }
+
   function getBotConfigFromUI() {
     const cpText = document.getElementById('cfg-construction-prio').value;
     const rpText = document.getElementById('cfg-research-prio').value;
@@ -8103,6 +8177,16 @@ HTML_CONTENT = r"""<!DOCTYPE html>
       auto_repair_pds: document.getElementById('cfg-auto-repair').checked,
       auto_construct: document.getElementById('cfg-auto-construct').checked,
       auto_research: document.getElementById('cfg-auto-research').checked,
+      auto_population: document.getElementById('cfg-auto-population').checked,
+      population_mode: document.getElementById('cfg-population-mode').value === 'add' ? 'add' : 'shares',
+      population_add_role: document.getElementById('cfg-population-add-role').value || 'miners',
+      population_shares: {
+        miners: parseInt(document.getElementById('cfg-pop-miners').value, 10) || 0,
+        researchers: parseInt(document.getElementById('cfg-pop-researchers').value, 10) || 0,
+        builders: parseInt(document.getElementById('cfg-pop-builders').value, 10) || 0,
+        shipwrights: parseInt(document.getElementById('cfg-pop-shipwrights').value, 10) || 0,
+        soldiers: parseInt(document.getElementById('cfg-pop-soldiers').value, 10) || 0
+      },
       dry_run: document.getElementById('cfg-dry-run').checked,
       max_actions_per_tick: parseInt(document.getElementById('cfg-max-actions').value) || 8,
       construction_priorities: cp,
@@ -12706,7 +12790,7 @@ HTML_CONTENT = r"""<!DOCTYPE html>
       `Defender Total Force: ${def.totalAvailableShips || 0} ships across ${avail.length + 1} defending element(s)`,
       `Inbound Attackers: ${d.totalAttackerShips || 0} ships across ${atks.length} fleet(s)`,
       atks.map((a, i) => ` • Fleet ${i+1}: ${a.name} (${a.totalShips} ships) | Reliability: ${a.reliability?.score || 50}% | Decoy Chance: ${a.decoy?.decoyChance || 0}% [${a.decoy?.badge || 'NORMAL'}]`).join('\n'),
-      `Generated by Pegasus Galaxy MCP Suite v0.62`
+      `Generated by Pegasus Galaxy MCP Suite v0.65`
     ].join('\n');
 
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -14252,7 +14336,7 @@ def run_server(host: str = DEFAULT_HOST, port: int = DEFAULT_PORT, open_browser:
     display_host = "localhost" if host in ("127.0.0.1", "0.0.0.0") else host
     url = f"http://{display_host}:{port}"
     print("=" * 60)
-    print("🌌 PEGASUS GALAXY MCP CONTROL HUB GUI (v0.62)")
+    print("🌌 PEGASUS GALAXY MCP CONTROL HUB GUI (v0.65)")
     print(f"🚀 Server running at: http://{host}:{port}")
     if host == "0.0.0.0":
         print("🌐 Remote VPS Mode: Accessible from any device with network access to this server")

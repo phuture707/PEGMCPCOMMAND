@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Pegasus Galaxy Autonomous Bot Engine v0.62 (Cross-Platform)
+Pegasus Galaxy Autonomous Bot Engine v0.65 (Cross-Platform)
 Runs 24/7 on macOS, Linux VPS, Docker, or Windows.
 Syncs to the 30-minute game ticks and automates colony development.
 """
@@ -13,7 +13,7 @@ import os
 import sys
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 # Ensure UTF-8 stdout
 if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
@@ -38,6 +38,95 @@ def _resolve_launch_target(client: PegasusMCPClient, tool_name: str, args: Dict[
     if planet and resolved_id != str(raw_target).strip():
         log_msg(f"🧭 Resolved target '{raw_target}' -> {planet.get('name', 'Planet')} ({resolved_id})")
     return updated
+
+POP_ROLES = ("miners", "researchers", "builders", "shipwrights", "soldiers")
+AWAY_STATUS_WORDS = ("RETURN", "TRAVEL", "LAUNCH", "FLIGHT", "OUTBOUND", "INBOUND", "TRANSIT")
+
+
+def fleet_status_is_home(status: str) -> bool:
+    """A blank or docked status is home. Travel and return are still out."""
+    text = (status or "").upper()
+    if not text:
+        return True
+    return not any(word in text for word in AWAY_STATUS_WORDS)
+
+
+def fleet_is_home(client: PegasusMCPClient, fleet_id: str) -> Tuple[bool, str]:
+    """True when the named fleet is docked and can be launched again."""
+    wanted = str(fleet_id or "")
+    summary = client.get_fleet_summary() or {}
+    data = summary.get("data", {}) if isinstance(summary, dict) else {}
+    fleets = data.get("fleets", []) if isinstance(data, dict) else []
+    match = None
+    if isinstance(fleets, list):
+        match = next((fleet for fleet in fleets if isinstance(fleet, dict) and str(fleet.get("id") or "") == wanted), None)
+    if match is None:
+        active = client.list_active_fleets() or {}
+        rows = active.get("data", []) if isinstance(active, dict) else []
+        if isinstance(rows, list):
+            match = next((fleet for fleet in rows if isinstance(fleet, dict) and str(fleet.get("id") or "") == wanted), None)
+        if match is None:
+            return False, "not listed yet"
+        if fleet_status_is_home(str(match.get("status") or "")):
+            return False, "still on the active list"
+    status = str(match.get("status") or "")
+    if not fleet_status_is_home(status):
+        eta = match.get("returnsAt") or match.get("arrivesAt")
+        detail = status or "away"
+        if eta:
+            detail = f"{detail}, tick {eta}"
+        return False, detail
+    return True, status or "home"
+
+
+def _headcounts(shares: Dict[str, Any]) -> Dict[str, int]:
+    counts = {}
+    for role in POP_ROLES:
+        try:
+            counts[role] = max(0, int(float((shares or {}).get(role) or 0)))
+        except (TypeError, ValueError):
+            counts[role] = 0
+    return counts
+
+
+def _fit_to_population(counts: Dict[str, int], population: int) -> Dict[str, int]:
+    """Scale a headcount down so it never asks for more people than exist now."""
+    total = sum(counts.values())
+    if total <= population:
+        return dict(counts)
+    raw = [population * counts[role] / total for role in POP_ROLES]
+    fitted = [int(value) for value in raw]
+    leftover = population - sum(fitted)
+    order = sorted(range(len(POP_ROLES)), key=lambda index: (raw[index] - fitted[index], -index), reverse=True)
+    for index in order[:leftover]:
+        fitted[index] += 1
+    return dict(zip(POP_ROLES, fitted))
+
+
+def plan_population(current: Dict[str, Any], population: int, assignable: Optional[int], mode: str, shares: Dict[str, Any], add_role: str) -> Optional[Dict[str, int]]:
+    """Place only the people on the planet now. Never fill a housing cap."""
+    assigned = {role: max(0, int(current.get(role) or 0)) for role in POP_ROLES}
+    population = max(0, int(population or 0))
+    if population <= 0:
+        return None
+    already = min(population, sum(assigned.values()))
+    free = population - already
+    if assignable is not None:
+        free = max(0, min(int(assignable), free))
+
+    if mode == "add":
+        if free <= 0:
+            return None
+        role = add_role if add_role in POP_ROLES else "miners"
+        updated = dict(assigned)
+        updated[role] += free
+        return updated
+
+    desired = _fit_to_population(_headcounts(shares), population)
+    if sum(desired.values()) <= 0 or desired == assigned:
+        return None
+    return desired
+
 
 BASE_DIR = Path(__file__).parent.resolve()
 DEFAULT_CONFIG_PATH = BASE_DIR / "bot_config.json"
@@ -168,7 +257,44 @@ class PegasusBot:
             except Exception as e:
                 log_msg(f"⚠️ Error in auto-claim missions: {e}")
 
-        # 3. Auto-Repair PDS Defenses
+        # 3. Auto-assign population
+        if config.get("auto_population", False) and self.actions_this_tick < self.max_actions:
+            try:
+                pop_planet = planet if isinstance(planet, dict) and "miners" in planet else {}
+                if "assignablePopulation" not in pop_planet:
+                    status = self.client.get_planet_status() or {}
+                    pop_planet = status.get("data", {}) if isinstance(status, dict) else {}
+                population = int(pop_planet.get("population") or pop_planet.get("totalPopulation") or 0)
+                assignable = pop_planet.get("assignablePopulation")
+                mode = "add" if str(config.get("population_mode") or "shares") == "add" else "shares"
+                planned = plan_population(
+                    pop_planet,
+                    population,
+                    None if assignable is None else int(assignable),
+                    mode,
+                    config.get("population_shares") or {},
+                    str(config.get("population_add_role") or "miners"),
+                )
+                if planned:
+                    summary = ", ".join(f"{role} {planned[role]}" for role in POP_ROLES)
+                    log_msg(f"👥 Population plan ({mode}) for {population} current people: {summary}")
+                    if not dry:
+                        result = self.client.call_tool("assign_population", planned)
+                        failed = isinstance(result, dict) and (result.get("success") is False or result.get("isError"))
+                        if failed:
+                            log_msg(f"❌ Population assign failed: {result.get('error') or result.get('message') or result}")
+                        else:
+                            self.actions_this_tick += 1
+                            actions_log.append(f"Assigned population ({summary})")
+                            log_msg("✅ Population assigned")
+                    else:
+                        log_msg("🔍 [Dry-Run] Would assign population")
+                else:
+                    log_msg("👥 Population check: assignment already matches.")
+            except Exception as e:
+                log_msg(f"⚠️ Error assigning population: {e}")
+
+        # 4. Auto-Repair PDS Defenses
         if config.get("auto_repair_pds", True) and self.actions_this_tick < self.max_actions:
             try:
                 pds_resp = self.client.call_tool("list_pds")
@@ -350,6 +476,16 @@ class PegasusBot:
                         is_due = (tick_num - last_tick) >= interval
                 elif sched_type == "specific_tick":
                     is_due = (target_tick is not None and tick_num == int(target_tick) and last_tick != tick_num)
+                elif sched_type == "when_home":
+                    fleet_id = str((args or {}).get("fleetId") or "")
+                    if not fleet_id:
+                        log_msg("🏠 When-home launch has no fleetId. Left waiting.")
+                        continue
+                    ready, detail = fleet_is_home(self.client, fleet_id)
+                    if not ready:
+                        log_msg(f"🏠 Fleet {fleet_id} is not home yet ({detail}). Launch to coords waits.")
+                        continue
+                    is_due = last_tick != tick_num
 
                 if is_due and tool_name:
                     due_tasks += 1
@@ -372,7 +508,7 @@ class PegasusBot:
                                 task["last_result"] = "Success"
                                 tasks_modified = True
                                 log_msg(f"✅ Scheduled {tool_name} finished: {res}")
-                            if sched_type == "specific_tick":
+                            if sched_type in ("specific_tick", "when_home"):
                                 task["enabled"] = False
                         except Exception as err:
                             task["last_result"] = f"Error: {err}"
@@ -497,7 +633,7 @@ class PegasusBot:
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Pegasus Galaxy Autonomous Bot v0.62 (macOS / Linux / Windows)")
+    parser = argparse.ArgumentParser(description="Pegasus Galaxy Autonomous Bot v0.65 (macOS / Linux / Windows)")
     parser.add_argument("--config", type=str, default=str(DEFAULT_CONFIG_PATH), help="Path to bot_config.json")
     parser.add_argument("--strategy", type=str, default=str(DEFAULT_STRATEGY_PATH), help="Path to bot_strategy.py")
     parser.add_argument("--once", action="store_true", help="Execute 1 tick cycle and exit")

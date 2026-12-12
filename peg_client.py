@@ -30,6 +30,42 @@ TOOL_ALIASES = {
 }
 
 
+def canonical_planet_coords(raw: str) -> Optional[str]:
+    """Return ``X:Y:Z`` when ``raw`` is a planet coordinate string."""
+    match = re.fullmatch(r"(\d+)\s*:\s*(\d+)\s*:\s*(\d+)", (raw or "").strip())
+    if not match:
+        return None
+    return f"{int(match.group(1))}:{int(match.group(2))}:{int(match.group(3))}"
+
+
+def sector_coords(raw: str) -> Optional[Tuple[int, int]]:
+    """Return galaxy ``(x, y)`` from ``1:1``, ``1:1:3``, or ``galaxy-1-1``."""
+    text = (raw or "").strip()
+    galaxy = re.fullmatch(r"galaxy-(\d+)-(\d+)", text)
+    if galaxy:
+        return int(galaxy.group(1)), int(galaxy.group(2))
+    pair = re.fullmatch(r"(\d+)\s*[:\-]\s*(\d+)(?:\s*[:\-]\s*\d+)?", text)
+    if not pair:
+        return None
+    return int(pair.group(1)), int(pair.group(2))
+
+
+def normalize_galaxy_id(raw: str) -> str:
+    """Turn a coordinate string into the galaxy id the server expects.
+
+    Planet coords look like ``1:1:3`` and the galaxy for that system is
+    ``galaxy-1-1``. Passing ``1:1`` as galaxyId makes the server say you
+    have no planet there.
+    """
+    text = (raw or "").strip()
+    if not text or text.startswith("galaxy-"):
+        return text
+    match = re.fullmatch(r"(\d+)\s*[:\-]\s*(\d+)(?:\s*[:\-]\s*\d+)?", text)
+    if not match:
+        return text
+    return f"galaxy-{int(match.group(1))}-{int(match.group(2))}"
+
+
 def normalize_tool_call(tool_name: str, arguments: Optional[Dict[str, Any]] = None) -> Tuple[str, Dict[str, Any]]:
     """Map retired command names and argument keys onto the live MCP tools."""
     args = dict(arguments or {})
@@ -72,6 +108,18 @@ def normalize_tool_call(tool_name: str, arguments: Optional[Dict[str, Any]] = No
         args["queueItemId"] = args.pop("id")
     elif tool_name == "list_queue" and "type" in args and "queueType" not in args:
         args["queueType"] = args.pop("type")
+
+    if args.get("galaxyId"):
+        args["galaxyId"] = normalize_galaxy_id(str(args["galaxyId"]))
+
+    # Older helpers sent targetCoords. Live tools want targetPlanetId or sector x/y.
+    if "targetCoords" in args and tool_name == "perform_wave_scan":
+        pair = sector_coords(str(args.get("targetCoords") or ""))
+        if pair and "targetCoordX" not in args:
+            args["targetCoordX"], args["targetCoordY"] = pair
+        args.pop("targetCoords", None)
+    elif "targetCoords" in args and "targetPlanetId" not in args:
+        args["targetPlanetId"] = args.pop("targetCoords")
 
     return tool_name, args
 
@@ -210,6 +258,7 @@ class PegasusMCPClient:
         If the tool returns text containing JSON, it is parsed and returned as a dict/list.
         """
         tool_name, args = normalize_tool_call(tool_name, arguments)
+        args = self._resolve_coord_arguments(tool_name, args)
 
         # Local memory tool interception — these don't exist on the server
         if tool_name == "get_memory":
@@ -285,6 +334,40 @@ class PegasusMCPClient:
             for fut in futs:
                 fut.result()
         return results
+
+    def _resolve_coord_arguments(self, tool_name: str, args: Dict[str, Any]) -> Dict[str, Any]:
+        """Rewrite in-game coordinates to the ids the server stores.
+
+        ``1:1`` and ``1:1:3`` become ``galaxy-1-1`` for galaxy commands.
+        ``1:1:3`` becomes that planet's id for planet commands.
+        Wave scans accept ``1:1`` or ``1:1:3`` as well as separate X/Y integers.
+        """
+        if tool_name == "get_universe_map" or not args:
+            return args
+
+        updated = dict(args)
+        if updated.get("galaxyId"):
+            updated["galaxyId"] = normalize_galaxy_id(str(updated["galaxyId"]))
+
+        if tool_name == "perform_wave_scan":
+            raw_sector = updated.get("targetCoords")
+            if raw_sector is None and isinstance(updated.get("targetCoordX"), str) and ":" in str(updated.get("targetCoordX")):
+                raw_sector = updated.get("targetCoordX")
+            if isinstance(raw_sector, str):
+                pair = sector_coords(raw_sector)
+                if pair:
+                    updated["targetCoordX"], updated["targetCoordY"] = pair
+                    updated.pop("targetCoords", None)
+
+        for key, value in list(updated.items()):
+            if not isinstance(value, str) or not key.endswith("PlanetId"):
+                continue
+            coords = canonical_planet_coords(value)
+            if not coords:
+                continue
+            planet_id, _planet = self.resolve_planet_id(coords)
+            updated[key] = planet_id
+        return updated
 
     def list_resources(self) -> List[Dict[str, Any]]:
         """List all available MCP resources."""
@@ -500,13 +583,11 @@ class PegasusMCPClient:
     ) -> Dict[str, Any]:
         """Launch a fleet toward target coordinates on a specific mission."""
         payload: Dict[str, Any] = {
-            "targetCoords": target_coords,
+            "targetPlanetId": target_planet_id or target_coords,
             "mission": mission,
             "ships": ships,
             "speedPercent": speed_percent
         }
-        if target_planet_id:
-            payload["targetPlanetId"] = target_planet_id
         return self.call_tool("launch_fleet", payload)
 
     def launch_fleet_preview(
@@ -519,13 +600,11 @@ class PegasusMCPClient:
     ) -> Dict[str, Any]:
         """Preview travel time, fuel cost, and ETA before launching fleet."""
         payload: Dict[str, Any] = {
-            "targetCoords": target_coords,
+            "targetPlanetId": target_planet_id or target_coords,
             "mission": mission,
             "ships": ships,
             "speedPercent": speed_percent
         }
-        if target_planet_id:
-            payload["targetPlanetId"] = target_planet_id
         return self.call_tool("launch_fleet_preview", payload)
 
     def recall_fleet(self, fleet_id: str) -> Dict[str, Any]:
@@ -534,7 +613,7 @@ class PegasusMCPClient:
 
     def perform_scan(self, target_coords: str, scan_type: str = "MILITARY_SCAN") -> Dict[str, Any]:
         """Execute a wave sensor scan against target coordinates."""
-        return self.call_tool("perform_scan", {"targetCoords": target_coords, "scanType": scan_type})
+        return self.call_tool("perform_scan", {"targetPlanetId": target_coords, "scanType": scan_type})
 
     def get_battle_report(self, report_id: str) -> Dict[str, Any]:
         """Fetch full battle combat log and casualties report by ID."""
@@ -585,7 +664,11 @@ class PegasusMCPClient:
         })
 
     def get_galaxy_fleets(self, galaxy_id: str) -> Dict[str, Any]:
-        """Fleet movement visible in one galaxy."""
+        """Fleet movement visible in one galaxy.
+
+        ``galaxy_id`` may be the server id (``galaxy-1-1``) or coordinates
+        (``1:1`` or ``1:1:3``). Coordinates are rewritten before the call.
+        """
         return self.call_tool("get_galaxy_fleets", {"galaxyId": galaxy_id})
 
     def get_alliance_info(self, alliance_id: str) -> Dict[str, Any]:
@@ -644,7 +727,10 @@ class PegasusMCPClient:
         if not raw:
             raise ValueError("Target planet ID or coordinates cannot be empty")
 
-        is_coords = bool(re.fullmatch(r"\d+:\d+:\d+", raw))
+        canonical = canonical_planet_coords(raw)
+        is_coords = canonical is not None
+        if canonical:
+            raw = canonical
         umap = self.call_tool("get_universe_map") or {}
         planets = umap.get("data", []) if isinstance(umap, dict) else []
 
@@ -655,7 +741,7 @@ class PegasusMCPClient:
                 p_coords = p.get("coords")
                 if not p_coords and all(k in p for k in ("coordX", "coordY", "coordZ")):
                     p_coords = f"{p['coordX']}:{p['coordY']}:{p['coordZ']}"
-                if p_coords == raw and p.get("id"):
+                if canonical_planet_coords(str(p_coords or "")) == raw and p.get("id"):
                     return str(p["id"]), p
             raise ValueError(f"No planet found at coordinates '{raw}'")
 

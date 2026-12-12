@@ -2,7 +2,7 @@
 """
 Pegasus Galaxy MCP Suite — Release Packager
 Converts documentation to styled HTML and high-definition PDF,
-then packages pegasus-mcp-suite-v0.62.zip replacing raw .md files with readable formats.
+then packages pegasus-mcp-suite-v0.65.zip replacing raw .md files with readable formats.
 """
 
 import os
@@ -14,7 +14,7 @@ from pathlib import Path
 from markdown_it import MarkdownIt
 
 BASE_DIR = Path(r"c:\Users\D\Peg-MCP")
-SUITE_VERSION = "0.62"
+SUITE_VERSION = "0.65"
 DIST_DIR = BASE_DIR / "dist" / "pegasus-mcp-suite"
 ZIP_PATH = BASE_DIR / f"pegasus-mcp-suite-v{SUITE_VERSION}.zip"
 
@@ -240,13 +240,13 @@ def build_docs():
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Pegasus Galaxy MCP Suite v0.62 — {doc_name}</title>
+  <title>Pegasus Galaxy MCP Suite v{SUITE_VERSION} — {doc_name}</title>
   <style>{CSS}</style>
 </head>
 <body>
   <div class="doc-container">
     <div class="doc-badge-bar">
-      <span>🌌 Pegasus Galaxy MCP Suite v0.62</span>
+      <span>🌌 Pegasus Galaxy MCP Suite v{SUITE_VERSION}</span>
       <span>•</span>
       <span>{doc_name} Documentation</span>
     </div>
